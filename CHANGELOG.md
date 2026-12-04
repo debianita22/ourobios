@@ -154,6 +154,25 @@ only with the coreboot pin (the last entry).
   and the FSP-M settings of the M920x did not change (no training
   again for the pin), and the new FSP and microcode carry nothing for
   Coffee Lake or Haswell.
+- **LVGL at the head of `release/v9.6`** (`LVGL_COMMIT` of
+  `tools/build.sh`, `patches/lvglpkg/0022`): the setup's LVGL moves from
+  `v9.6.0-23-gbb1ff0af416c` to `v9.6.0-47-g776f4c4983ae`, 24 commits of
+  fixes. Most are in code that the setup's `lv_conf.h` leaves out: the
+  GIF decoder, the file system cache and the `.bin` images read from a
+  file (no file system driver is on), the binary font loader and the
+  compressed fonts, drawing into a premultiplied ARGB8888 buffer, and
+  the Dave2D, VG-Lite, NemaGFX and FreeRTOS ports. In code it runs: the
+  default theme returns NULL when it cannot be allocated, and the
+  readers of the compiled-in fonts take a bitmap length, 0 for those
+  fonts, which are read as before. No source file is added or removed
+  and no option of `lv_conf.h` changes, so the list of LvglLib and its
+  configuration stay as they are; the Montserrat fonts that
+  `tools/ui-font.py` reads and the image format of `tools/logo.py` are
+  the same. The new checks of the binary font loader compare `SIZE_MAX`
+  and `UINT32_MAX` in `#if`, which the `<stdint.h>` of LvglLib could
+  not evaluate (its limits were the casts of EDK II's `MAX_UINT32` and
+  the others, and it had no `SIZE_MAX`): LvglLib stopped there, and
+  0022 gives those limits plain values, as C asks.
 
 ## v1.7.0
 

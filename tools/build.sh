@@ -234,13 +234,13 @@ LVGLPKG_REPO="https://github.com/MrChromebox/LvglPkg.git"
 LVGLPKG_COMMIT="659b502401d9439443dc636acb10ca711afe8bc5"
 # LVGL, il submodule di LvglPkg, che lo tiene a v9.5.0: il progetto lo porta
 # alla v9.6, l'ultima della serie 9, sul suo ramo LVGL_BRANCH (il tag v9.6.0
-# e i fix arrivati dopo). patches/lvglpkg e' per questo commit (0019-0020),
+# e i fix arrivati dopo). patches/lvglpkg e' per questo commit (0019-0020, 0022),
 # in tutti e due gli EDK2 (lvgl_pin); tools/upstream.sh lvgl dice i commit
 # nuovi del ramo e le release dopo
 LVGL_REPO="https://github.com/lvgl/lvgl.git"
 LVGL_BRANCH="release/v9.6"
-LVGL_COMMIT="bb1ff0af416c6aaabe8368f918c93b1dffe8c069"
-LVGL_DESCRIBE="v9.6.0-23-gbb1ff0af416c"
+LVGL_COMMIT="776f4c4983aeaffa9cca2895845f7b3f59ad42da"
+LVGL_DESCRIBE="v9.6.0-47-g776f4c4983ae"
 # Le righe di un defconfig per il payload dal package: un repository
 # "custom", a cui il Makefile di coreboot passa le opzioni dei fork come a
 # quello di MrChromebox (patch 0217), il tag stabile e la piattaforma del
