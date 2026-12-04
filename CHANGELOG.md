@@ -14,7 +14,7 @@ What was run: the unit tests of coreboot, the update test in QEMU and
 the builds of the CI. The rows for the machines are LOCK-11 to LOCK-13
 and MEM-25 of [docs/testing.md](docs/testing.md), in the order of
 [docs/test-v1.8.0.md](docs/test-v1.8.0.md). The ACPI tables change
-only with the coreboot pin (the last entry).
+only with the coreboot pin (its entry, *coreboot 26.09-959*).
 
 - **The locks armed before code that is not the firmware's**
   (`edk2/0068`): coreboot's locks of the setup options and of the switch
@@ -134,7 +134,9 @@ only with the coreboot pin (the last entry).
   M920x does not have: without it its log would have two new warnings.
   The other 298 patches apply as they were, 25 of them exported again
   for their context. iPXE goes from 2022.1 to 2026.11 (`21f9cda4d5fd`),
-  the commit coreboot pins. For the machines: on S3 resume coreboot stops with an
+  the commit coreboot pins; it also builds with GCC 16 and binutils 2.47,
+  where the 2022.1 iPXE stopped on its own `-Werror` (`regparm`,
+  `.note.GNU-stack`). For the machines: on S3 resume coreboot stops with an
   error if SMM does not confirm the revocation; a read of a setup option
   no longer reads all the free space of the store (`d34d28b2`, faster
   in romstage, where the flash is not cached); libgfxinit has 11 new
