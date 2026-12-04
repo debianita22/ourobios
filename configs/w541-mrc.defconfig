@@ -214,7 +214,7 @@ CONFIG_LENOVO_HASWELL_NVIDIA_OPVK=y
 # Payload: EDK II di TianoCore al tag stabile (edk2-stable202608) con
 # patches/tianocore e il package del progetto, edk2/OuroBiosPkg con LvglPkg
 # accanto (patch 0216, 0217): le righe di EDK2_PACKAGE_CONFIG di
-# tools/build.sh. Gli stessi sorgenti dell'EDK2 di MrChromebox 6c14abf con
+# tools/build.sh. Gli stessi sorgenti dell'EDK2 di MrChromebox 7b08bcaf con
 # patches/edk2 (tools/edk2-import.py), lo stesso payload byte per byte
 # (tools/build.sh edk2-parity)
 CONFIG_PAYLOAD_EDK2=y
