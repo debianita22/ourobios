@@ -13,7 +13,8 @@ v1.7.0, which is not released yet either. None of it ran on a machine.
 What was run: the unit tests of coreboot, the update test in QEMU and
 the builds of the CI. The rows for the machines are LOCK-11 to LOCK-13
 and MEM-25 of [docs/testing.md](docs/testing.md), in the order of
-[docs/test-v1.8.0.md](docs/test-v1.8.0.md). No ACPI table changes.
+[docs/test-v1.8.0.md](docs/test-v1.8.0.md). The ACPI tables change
+only with the coreboot pin (the last entry).
 
 - **The locks armed before code that is not the firmware's**
   (`edk2/0068`): coreboot's locks of the setup options and of the switch
@@ -69,6 +70,45 @@ and MEM-25 of [docs/testing.md](docs/testing.md), in the order of
   (`tools/efi/slot-lock-driver.c`) that asks coreboot for the other
   slot at once. coreboot must refuse, and in a boot asked to end in the
   setup the driver must not be loaded at all.
+- **coreboot 26.09-959** (2026-12-04, from 26.09-607 of 2026-11-09,
+  issue #4): the pin moved by 352 upstream commits. Patch 0021 (the
+  `_UID` of BAT1) is upstream (`ab41b069`) and leaves the series. coreboot
+  now revokes the full flash access of the SMMSTORE handler on S3 resume
+  and lets a zero argument end it at any time (`68c85994`): 0050 (the
+  payload ending it) and 0116 (none on S3 resume) leave the series, and
+  0052 keeps only its rule that another command before the firmware's
+  decision decides against it. 0105 (the framebuffer limit at runtime)
+  moved into libgfxinit's new `Setup_Framebuffer` (`bd5c2139`, which sets
+  the framebuffer up again when an output fails to come up); 0175, 0273
+  and 0282 pass the new argument of `walk_variables()` (`d34d28b2`: a
+  lookup checks only the header after the last record, not all the free
+  space): the lookups of the option lock do the same, the walks that
+  come before a write (the reset of the options, the option lock's set,
+  the reclaim) still check all the free space. New patch 0316: the IGD's
+  option ROM in the SSDT (`ebe7d19c`) only with a VGA BIOS, which the
+  M920x does not have: without it its log would have two new warnings.
+  The other 298 patches apply as they were, 25 of them exported again
+  for their context. iPXE goes from 2022.1 to 2026.11 (`21f9cda4d5fd`),
+  the commit coreboot pins. For the machines: on S3 resume coreboot stops with an
+  error if SMM does not confirm the revocation; a read of a setup option
+  no longer reads all the free space of the store (`d34d28b2`, faster
+  in romstage, where the flash is not cached); libgfxinit has 11 new
+  commits (HDMI sinks driven in HDMI mode, fixed DP N values, MST hubs in
+  SST mode, the wait for the panel); **W541**: the display power well
+  stays on after libgfxinit when the Intel display audio (0:3.0) is on
+  (`667bb51c`), and the DSDT has the lid methods of the GMA OpRegion
+  (`SLID`, `GLID`, which nothing calls); **M920x**: a change of the ME
+  setting through HECI stores its attempt counter first, resets only
+  after the ME accepted it and waits 500 ms before the reset
+  (`296bb664`), and the CNVi Wi-Fi gets empty `_PS0` and `_PS3`. The
+  read-only interface was checked by hand (`rw-ok` in
+  [configs/ro-interface.txt](configs/ro-interface.txt) and
+  [boards/m920x/ro-interface.txt](boards/m920x/ro-interface.txt)): vboot
+  and the TPM code did not change, the cache-as-RAM layout and the
+  pre-RAM state are the same. The sources keyed into the NRI training
+  and the FSP-M settings of the M920x did not change (no training
+  again for the pin), and the new FSP and microcode carry nothing for
+  Coffee Lake or Haswell.
 
 ## v1.7.0
 

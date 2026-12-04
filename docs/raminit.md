@@ -16,7 +16,7 @@ same machine.
 
 ## What runs
 
-At the coreboot pin of the releases (26.09-607 from v1.6.2; 26.09-517 for v1.6.0 and v1.6.1; 26.09-438 up to v1.5.0, 26.09-280 up to v1.3.10-rc11), the NRI runs:
+At the coreboot pin of the releases (26.09-959 for v1.8.0, in development; 26.09-607 for v1.6.2 and v1.7.0; 26.09-517 for v1.6.0 and v1.6.1; 26.09-438 up to v1.5.0, 26.09-280 up to v1.3.10-rc11), the NRI runs:
 
 - SPD, memory clock, timings, controller and memory map, JEDEC init;
 - sense amplifier offsets, receive enable, read MPR, write leveling;
@@ -572,3 +572,14 @@ firmware.
   per-bit sense amp packing is still wrong upstream. Patches 0008 and
   0086 were rebased onto the refactored code; the rest applied as they
   were.
+- Between 26.09-607 and 26.09-959, the pin of v1.8.0, no file of the NRI
+  changes upstream, nor any of the other sources that its key hashes
+  (the register headers, `raminit.h`, `raminit_shared.c`,
+  `memory_profile.h` and the DDR3 SPD decoder), and the Kconfig options
+  with `NRI` or `RAMINIT` in their name are the same: the move alone does
+  not change `NRI_CODE_KEY`, and a slot of the same series on either pin
+  restores the other's training (the patches of v1.8.0 change the key on
+  their own, 0315 for one). The one
+  change of the Haswell northbridge, `667bb51c`, keeps the display power
+  well on after libgfxinit when the Mini-HD audio (0:3.0) is on; it is
+  not in the RAM init.
