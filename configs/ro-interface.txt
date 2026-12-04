@@ -45,6 +45,22 @@ rw-ok 26.09-517-geab226a1c3f7
 # funzioni in piu'), nessuno della cache-as-RAM, di cbmem, della console prima
 # della RAM o dei timestamp. Gli indirizzi li controlla tools/verify-rom.sh.
 rw-ok 26.09-607-g524189e299
+# 26.09-959 (v1.8.0), controllato a mano sulla parte RO 26.09-438: tra 26.09-607 e
+# 26.09-959 3rdparty/vboot (vb2_shared_data, nvdata) e libhwbase non si muovono
+# (si muovono fsp, intel-microcode e libgfxinit: niente di Coffee Lake ne' di
+# Haswell nei primi due); src/security/vboot e src/security/tpm sono uguali.
+# car.ld assegna .car.data, .car.mrc_var e .car.fspt_reserved al segmento
+# NONE (631f5243: per lld; con GNU ld l'uscita e' la stessa), cbfs_mcache.c
+# legge e scrive magic e offset con htole32/le32toh (uguale su x86),
+# coreboot_tables.h rinomina due LB_TAG_CONSOLE_* con gli stessi valori, msr.h
+# ha IA32_FLUSH_CMD in piu', e cache_as_ram.S (bootblock, nella parte RO) un
+# flush della L1D solo con INTEL_CAR_NEM_FLUSH_L1D, che sceglie solo Wildcat
+# Lake. Il resto di src/console, src/lib e src/include cambia la console
+# seriale a runtime, il nome di console_log_level (console_log_target), e
+# funzioni in piu' (hexdump_loglevel, BMP, ACPI, ID PCI): nessuno della
+# cache-as-RAM, di cbmem, della console prima della RAM o dei timestamp.
+# Gli indirizzi li controlla tools/verify-rom.sh.
+rw-ok 26.09-959-gee892cca5a8a
 
 mrc _car_region_start ff7c0000
 mrc _vboot2_work ff7c0000
