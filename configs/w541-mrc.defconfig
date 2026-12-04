@@ -227,6 +227,10 @@ CONFIG_EDK2_SECURE_BOOT_SUPPORT=y
 CONFIG_EDK2_BOOTSPLASH_FILE="w541/bootsplash.bmp"
 CONFIG_EDK2_BOOT_MANAGER_ESCAPE=y
 CONFIG_EDK2_FOLLOW_BGRT_SPEC=y
+# Il logo e iPXE dentro il volume del payload, come prima: non in CBFS
+# (EDK2_CBFS_ASSETS di coreboot 26.09-959, di default con l'EDK2 di
+# MrChromebox; edk2-parity ne costruisce il payload con queste opzioni)
+# CONFIG_EDK2_CBFS_ASSETS is not set
 # iPXE (patch 0075: the Intel driver only, the I217 of the W541) and
 # CSMWrap, a legacy BIOS (patch 0076; the file is built by tools/build.sh
 # prepare), as boot options; the setup can turn each off (patch 0077)
