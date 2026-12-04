@@ -89,6 +89,21 @@ only with the coreboot pin (the last entry).
   (CONF-07), PCI-09, a Linux boot from an ext4 `/boot` through the
   firmware, the boot time (BOOT-01). The mirror needs the tag
   `pin-7b08bcafb3e4` (`tools/upstream.sh mirror`).
+- **TianoCore `edk2-stable202611`: not yet** (issue #16). The package
+  stays on `edk2-stable202608`, the tag MrChromebox's branch starts from,
+  which `tools/edk2-import.py` and `edk2-parity` need; the tag moves with
+  his `uefipayload_2611` branch, which does not exist yet. `tools/upstream.sh
+  tianocore` now says so in its issue, with the patches of the series the
+  new tag already has and whether that branch is there. A trial of the
+  series on the tag: 12 of the 101 patches are in it (among them the
+  project's backports `edk2/0041` and `0047`-`0051`), four and the
+  platform's `.dsc` need a hand merge; built so, the M920x ROM passes the
+  smoke test, but `edk2-upstream` stops at an ASSERT that the tag adds to
+  the DXE core (`ef437b30ad`), in the DEBUG payloads under QEMU
+  ([docs/edk2-migration.md](docs/edk2-migration.md#edk2-stable202611-issue-16)).
+  No change to the payload. `tools/build.sh` also cleans the BaseTools
+  that an EDK2 tree built at another commit, which stopped the payload
+  build of a tree that went back from one tag to the other.
 - **W541 (`nri`): the DRAM voltage is the board's** (patch 0315): the
   native RAM init took 1.5 V for a set of modules of which one is not
   DDR3L, as the MRC does, on a board that feeds 1.35 V and nothing

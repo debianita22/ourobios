@@ -30,7 +30,8 @@ What each commit becomes:
   a pair that cancels out;
 - **merged**: already in TianoCore's `master` after the tag (checked at
   `a89ea17`, 2026-11-02, 604 commits after it): it comes with the next
-  stable tag.
+  stable tag. `edk2-stable202611` has all of them
+  ([below](#edk2-stable202611-issue-16)).
 
 These are first readings from the subjects and the files of each commit,
 to be confirmed as each one is ported. *Now* says where each commit is
@@ -195,8 +196,11 @@ the MrChromebox commit they come from (`EDK2_MRCHROMEBOX_COMMIT`).
 - **What is watched**: `tools/upstream.sh edk2` says when MrChromebox's
   branch moves past `EDK2_MRCHROMEBOX_COMMIT` (to take his commits: the
   constant moved, `patches/edk2` rebased, the import again), `tianocore`
-  when TianoCore has a newer stable tag (whether the series and the
-  platform still apply), `dbx` reads the dbx of the package.
+  when TianoCore has a newer stable tag (which patches of the series it
+  already has, which still apply, whether the platform does, and whether
+  MrChromebox has his branch on it, with which the tag moves:
+  [edk2-stable202611](#edk2-stable202611-issue-16)), `dbx` reads the dbx
+  of the package.
 - **Going back**: the defconfigs with `CONFIG_EDK2_TAG_OR_REV` of
   MrChromebox in place of the package's lines build the payload of v1.5.0's
   base again (`tools/build.sh` follows the defconfigs).
@@ -318,15 +322,113 @@ series:
 | `9190c9d` | UefiPayloadPkg/CbParseLib: Fix inconsistent memory map | upstream | coreboot's table and CBMEM ranges were passed with their coreboot type, 16, which the payload handled as reserved anyway: no change for the boards | `tianocore/0085` |
 | `a689dea` | UefiPayloadPkg: Honor explicit CPU timer selection | package | `.dsc`: without `-D CPU_TIMER_LIB_ENABLE=TRUE`, which coreboot's Makefile of this pin never passes, `AcpiTimerLib` as before | package |
 | `6f74d69` | UefiPayloadPkg: Add CbfsAssetLib and rewire CBFS GOP loading | package | `CbfsAssetLib`; PlatformGopPolicy is not built | package (0086 unused) |
-| `b874c82` | MdeModulePkg/LogoDxe: Add support for loading logo from FV | merged | in master after the tag (`d1c50b3609e8`): the logo of `PcdLogoFileGuid` from a volume, else the one in the driver | `tianocore/0087` |
+| `b874c82` | MdeModulePkg/LogoDxe: Add support for loading logo from FV | merged | in `edk2-stable202611` (`d1c50b3609e8`): the logo of `PcdLogoFileGuid` from a volume, else the one in the driver | `tianocore/0087` |
 | `22b4323` | UefiPayloadPkg: Prefer CBFS logo/iPXE; UNDI from CBFS only | package | `CbfsPayloadAssetsDxe`; the CBFS of the boards has no logo and no iPXE, so the splash and iPXE are those of the payload; the binary network drivers go | package (0088 unused) |
 | `7990a4a` | UefiPayloadPkg: Dedupe FV boot options by file GUID | package | `PlatformBootManagerLib`: an iPXE or CSMWrap option whose volume moved is replaced instead of added again | package (0089 unused) |
 | `f248a68` | MdeModulePkg/BmBoot: Treat network boot paths as external | carry | with `d8205d0` (PrioritizeInternal) | `tianocore/0090` |
 | `84b1daf` | UefiPayloadPkg: Update FSDrivers to EfiFs v1.13 and ntfs-3g 1.9 | package | ext2 of EfiFs (GPL-3.0-or-later) reads ext4, rEFInd's ext4 gone (`edk2/0027`) | package |
-| `3a44c9b` | NetworkPkg: Add PXE ICMP fragment-copy tests | merged | in master after the tag (`14cdbb86a1a4`); NetworkPkg is not in the boards' payload (iPXE has its own stack) | `tianocore/0091` |
-| `bd05c94` | NetworkPkg/UefiPxeBcDxe: Fix ICMP buffer overflow in IPv4/IPv6 handlers (CVE-2026-97631) | merged | in master after the tag (`560ed9b5b146`); not in the boards' payload | `tianocore/0092` |
-| `1a1f9ed` | NetworkPkg/UefiPxeBcDxe: Clear ICMP error buffer before copying | merged | in master after the tag (`fa789071ff0b`); not in the boards' payload | `tianocore/0093` |
+| `3a44c9b` | NetworkPkg: Add PXE ICMP fragment-copy tests | merged | in `edk2-stable202611` (`14cdbb86a1a4`); NetworkPkg is not in the boards' payload (iPXE has its own stack) | `tianocore/0091` |
+| `bd05c94` | NetworkPkg/UefiPxeBcDxe: Fix ICMP buffer overflow in IPv4/IPv6 handlers (CVE-2026-97631) | merged | in `edk2-stable202611` (`560ed9b5b146`); not in the boards' payload | `tianocore/0092` |
+| `1a1f9ed` | NetworkPkg/UefiPxeBcDxe: Clear ICMP error buffer before copying | merged | in `edk2-stable202611` (`fa789071ff0b`); not in the boards' payload | `tianocore/0093` |
 | `7b08bca` | UefiPayloadPkg/EcAcpiBatteryStatusDxe: Reduce boot time | package | the EC probed only for its SMBIOS vendor (`LENOVO` on both boards) and only if its port answers | package |
+
+## edk2-stable202611 (issue #16)
+
+TianoCore tagged `edk2-stable202611` (`556dcfb466e9`, 2026-11-17), 638
+commits after `edk2-stable202608`. The package and `patches/tianocore`
+stay on `edk2-stable202608` until MrChromebox's branch moves:
+
+- **Why the tag waits.** `tools/edk2-import.py` makes the series and the
+  package from MrChromebox's commits after the tag, with `patches/edk2`,
+  and stops if `EDK2_UPSTREAM_COMMIT` is not an ancestor of
+  `EDK2_MRCHROMEBOX_COMMIT`; `edk2-parity` wants the payload of the
+  package on the tag and the one of MrChromebox's tree to be the same,
+  byte for byte, and two trees 638 commits apart cannot be. The tag of
+  the package is the one his branch starts from, and moves with
+  `EDK2_MRCHROMEBOX_COMMIT`, as `tools/upstream.sh edk2` says for a
+  branch on a new tag. On 2026-12-04 there is no `uefipayload_2611`
+  (`uefipayload_2608`, at `7b08bcafb3e4`, is his newest
+  `uefipayload_AAMM` branch); `tools/upstream.sh tianocore` now says in
+  its issue whether that branch exists, and `tools/upstream.sh edk2`
+  reports it once it is newer than `uefipayload_2608`. Moving the tag
+  without his branch would mean giving up the import and `edk2-parity`
+  and carrying `patches/tianocore` by hand, which the roadmap leaves for
+  when `patches/edk2` retires: the owner's decision.
+- **What the tag has of the series.** A trial rebase of
+  `patches/tianocore` on the tag (each patch with `git am -3`, the
+  conflicts merged by hand, then every file the series touches compared
+  with `git merge-file` of the two tags and the series on
+  `edk2-stable202608`: 170 files the same as a clean merge, the other 10
+  the files of the hand merges below, checked one by one) leaves 89 of
+  the 101 patches. Twelve are in the
+  tag: `0038` (`c981e5d`, as `6b045f8b9a`), `0044` (`97a12e8`, as
+  `4b512d3707`), `0087` (`b874c82`, as `d1c50b3609e8`), `0091`-`0093`
+  (`3a44c9b`, `bd05c94`, `1a1f9ed`, as `14cdbb86a1a4`, `560ed9b5b146`,
+  `fa789071ff0b`), `0121` (`edk2/0041`, `027e7a4372`) and
+  `0127`-`0131` (`edk2/0047`-`0051`, `7250fc9e39`, `bf25b6e401`,
+  `52fa6fe899`, `859d22b8ef`, `011eca2e8f`); `0029` keeps only the
+  `BmBoot.c` half of `b8d0242`, the other being `1d8f64df10`. 84 apply
+  as they are, and four take a hand merge with the tag's own changes:
+  `0008` (the *Auto Boot Time-out* field it moves has the step of 1 of
+  `ca9df041b1`), `0015` (LogoDxe after `d1c50b3609e8`: its includes in
+  `Logo.h`, one `[Pcd]` section), `0021` (the TPM's physical presence
+  HOB next to the boot mode that `c5dfd62aee` reads from coreboot's
+  table, and their records side by side in `Coreboot.h`) and `0071`
+  (`SupportsNx` after the `SecurityDataDirectory` that `629aace365` adds
+  to `PE_COFF_LOADER_IMAGE_CONTEXT`). The patches of the project among
+  them are `edk2/0041` and `0047`-`0051`, which go when the base has
+  them.
+- **The platform.** `OuroBiosPkg.fdf.patch` applies (the `.fdf` of
+  `UefiPayloadPkg` is the same in both tags). `OuroBiosPkg.dsc.patch`
+  does not: `4182484f5d` moves `PcdEmuVariableNvModeEnable` to
+  `[PcdsDynamicExDefault]`, next to where MrChromebox's `.dsc` adds
+  `PcdReclaimVariableSpaceAtEndOfDxe`, and `490feed6d8` sets
+  `PcdFirstTimeWakeUpAPsBySipi` to `FALSE` next to the payload's
+  `PcdCpuFeaturesInitOnS3Resume` and `PcdCpuDisableMtrrProgramming`;
+  both merge by keeping the lines of each side.
+- **Submodules.** OpenSSL stays at `8cf17aaeb459` (3.5.7, so
+  CVE-2026-35189 is not fixed by this tag), mbedtls at `0bebf8b8c7f0`;
+  brotli moves from `e230f474b871` to `db24a98aed38` (Brotli 1.2.1,
+  `d560b50456`, BaseTools' compressor of the payload's volumes) and
+  libfdt from `cfff805481bd` to `f48b96548e2d`.
+  `EDK2_UPSTREAM_SUBMODULES` names paths, not commits: the list does not
+  change.
+- **What changes for the boards with it**, besides the series: the boot
+  mode from coreboot's table (`c5dfd62aee`). coreboot writes that record
+  on every board: *normal*, or *flash update* when it hands capsules over
+  in memory, which the payload already turns into `BOOT_ON_FLASH_UPDATE`
+  from their HOBs, and also in a boot for a capsule on disk
+  (`efi_is_disk_capsules_boot()` in `drivers/efi/capsules.c`), where no
+  capsule is in memory: there the payload would now run in
+  `BOOT_ON_FLASH_UPDATE` too, and `PlatformProcessCapsules()` of the
+  package would call `ProcessCapsules()` with no capsule before it reads
+  the disks. The update test (capsules on disk included) has to say
+  whether that is harmless. Then the APs woken with INIT-SIPI-SIPI the first time
+  (`PcdFirstTimeWakeUpAPsBySipi`, `490feed6d8`; `f67f44afbf` reloads
+  their TR after it), `PciBusDxe` with fixed BARs and Enhanced
+  Allocation (`fe00f5464c`, `d293b1e9d9` and the commits around them;
+  the BAR numbering change was reverted, `087a07536d`), the DXE core
+  checking resource HOBs against the GCD (`2b92c6d499`) and keeping a
+  separate BSP exception stack only with the stack guard (`6bee033c69`),
+  the variable driver's error handling (`8bf75267f9`, `586194e306`).
+  Each needs the boards' tests when the tag moves.
+- **The trial, built and run** (2026-12-04, on the M920x that holds the
+  repository, with the host's gcc 14, not the toolchain of the CI): the
+  package on `edk2-stable202611` with the 89 patches builds the M920x
+  ROM (`verify-rom.sh` passes) and passes `tools/build.sh smoke` in QEMU
+  (TCG: the setup, SMMSTORE across a reboot, iPXE, CSMWrap, the runtime
+  services moved, the ESRT, CryptoDxe, Secure Boot, the TPM 2.0 log) and
+  `menu`. `tools/build.sh edk2-upstream` does not pass: six of its
+  boots, three of the tag as it is and three of the package, a
+  different step each time, stop at `DXE_ASSERT!: [DxeCore] Tpl.c (58):
+  mInterruptEnableNestDepth < (3 + 16)`, the guard that `ef437b30ad`
+  adds to `CoreSetInterruptState()`: the timer interrupts nest deeper
+  than that in the slow DEBUG payload under TCG, while the Shell waits.
+  A release build has no ASSERT (the smoke ROM). The same run on
+  `edk2-stable202608`, the same day and machine, passes as in the CI:
+  the tag with its three gaps, the package all six steps. Before the
+  tag moves, `edk2-upstream` (and the update test, whose payload is
+  DEBUG too) needs an answer to that guard, upstream or in the test.
 
 ## Setup menu and the other screens of the firmware
 
@@ -398,7 +500,8 @@ key of its own. The one it can reach is CVE-2026-35189, the memory that
 OpenSSL allocates for the relative names of CRL distribution points as it
 looks at every certificate it verifies, those of a signed image or of a
 capsule too: at worst a boot that stops on a crafted signature. It comes
-with the stable tag that takes the new OpenSSL.
+with the stable tag that takes the new OpenSSL, which `edk2-stable202611`
+is not: its OpenSSL submodule is still at `8cf17aaeb459`, 3.5.7.
 
 | Commit | Subject | Becomes | Note | Now |
 |---|---|---|---|---|
@@ -445,7 +548,7 @@ with the stable tag that takes the new OpenSSL.
 | `b8d0242` | MdeModulePkg: UFS pass-through fix and boot enumeration filter | upstream | looked at after v1.6.2-rc1: the UFS half is not built (`UFS_ENABLE=FALSE`), but the `BmBoot.c` half also skips a block device without a device path in `BmEnumerateBootOptions()`, a guard against a NULL dereference that every board benefits from; not reverted, to be proposed upstream with the LUN filter | `tianocore/0029` |
 | `a79398a` | PcRtcEntry: Don't assert if RTC init fails | upstream |  | `tianocore/0037` |
 | `dde0798` | FatPkg: Fix FAT32 mount on small 4K-sector ESP partitions | upstream |  | `tianocore/0040` |
-| `97a12e8` | MdeModulePkg/ScsiDiskDxe: Don't fail media detection on FUA query error | merged | in master after the tag | `tianocore/0044` |
+| `97a12e8` | MdeModulePkg/ScsiDiskDxe: Don't fail media detection on FUA query error | merged | in `edk2-stable202611` (`4b512d3707`) | `tianocore/0044` |
 | `6aa87d0` | Revert "UefiPayloadPkg: Add AmdPcoSdhciDxe driver for AMD Picasso eMMC" | drop | reverts 88b95ba | left out with 88b95ba (0059 unused) |
 | `5342f42` | UefiPayloadPkg: Add SdhciNonPciDxe for non-PCI SDHCI | drop | no such controller | left out (`edk2/0055`); `tianocore/0060` keeps its record and parser, `tianocore/0133` takes them out |
 | `acf9505` | MdeModulePkg/Usb: Warm reset downstream SuperSpeed ports | upstream |  | `tianocore/0061` |
@@ -469,7 +572,7 @@ with the stable tag that takes the new OpenSSL.
 | `4b57ca5` | UefiPayloadPkg: Set PcdCpuFeaturesInitOnS3Resume to FALSE for coreboot | package | a PCD of the .dsc | package |
 | `252f6d2` | UefiPayloadPkg: Extend SmmStoreLib for 64-bit MMIO store | upstream | SmmStoreLib | `tianocore/0028` |
 | `1c39058` | UefiPayloadPkg/Library/CbParseLib: Populate root bridges info from HOB | upstream | CbParseLib | `tianocore/0035` |
-| `c981e5d` | UefiPayloadEntry: Fix use of uninitialized memory | merged | in master after the tag | `tianocore/0038` |
+| `c981e5d` | UefiPayloadEntry: Fix use of uninitialized memory | merged | in `edk2-stable202611` (`6b045f8b9a`) | `tianocore/0038` |
 | `40a1b7a` | UefiPayloadPkg/PciPlatformDxe: Fix BAR restore leak and uninit CodeType | upstream |  | `tianocore/0045` |
 | `e27ef54` | UefiPayloadPkg/ResetSystemLib: Select S5 sleep type from CPUID | upstream | ResetSystemLib | `tianocore/0049` |
 | `0453b7a` | UefiPayloadPkg/ResetSystemLib: Use full CF9 sequence for cold reset | upstream | ResetSystemLib | `tianocore/0056` |
