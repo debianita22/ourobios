@@ -117,6 +117,9 @@ PACKAGE_DECLS = {
     "UefiPayloadPkg/UefiPayloadPkg.dec": (
         # lo splash, la lettura di CBFS, la schermata di aggiornamento
         "BootSplashLib", "CbfsLib", "UpdateScreenLib",
+        # i file di CBFS come volumi in memoria (CbfsAssetLib, 6f74d6948 di
+        # MrChromebox) e il logo da CBFS di CbfsPayloadAssetsDxe (22b432313)
+        "CbfsAssetLib", "gUefiPayloadCbfsLogoGuid",
         "gUefiPayloadBootSplashGuid", "gBootSplashConfigFormSetGuid",
         "gFirmwareUpdateFormSetGuid", "gFirmwareUpdateStatusProtocolGuid",
         # le chiavi di Secure Boot di EnrollDefaultKeys
@@ -145,6 +148,7 @@ PACKAGE_HEADERS = ("UefiPayloadPkg/Include/Guid/BootSplashConfig.h",
                    "UefiPayloadPkg/Include/Guid/FirmwareUpdateConfig.h",
                    "UefiPayloadPkg/Include/Guid/ThirdPartyImage.h",
                    "UefiPayloadPkg/Include/Library/BootSplashLib.h",
+                   "UefiPayloadPkg/Include/Library/CbfsAssetLib.h",
                    "UefiPayloadPkg/Include/Library/CbfsLib.h",
                    "UefiPayloadPkg/Include/Library/CfrHelpersLib.h",
                    "UefiPayloadPkg/Include/Library/UpdateScreenLib.h",

@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sean Rhodes <sean@starlabs.systems>
+Date: Thu, 12 Nov 2026 21:41:17 -0600
+Subject: [PATCH] UefiPayloadPkg/CbParseLib: Fix inconsistent memory map
+
+[ouroBIOS: commit 9190c9d2b89b of MrChromebox's edk2, as it is]
+
+Translate coreboot memory types to E820 values before passing them to
+UefiPayloadEntry. This prevents vendor and table ranges from being
+misclassified.
+
+Signed-off-by: Sean Rhodes <sean@starlabs.systems>
+(cherry picked from commit 0edc7549167827a7d1a900d68596b7850027ff0b)
+---
+ .../Library/CbParseLib/CbParseLib.c           | 42 ++++++++++++++++++-
+ 1 file changed, 41 insertions(+), 1 deletion(-)
+
+diff --git a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
+index 6bf284c607da3c01ea11d6bb731e6687605f0677..78573251bb83402a94e5c53aee2bb05cf2ff7c80 100644
+--- a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
++++ b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
+@@ -20,6 +20,46 @@
+ #include <Library/SmmStoreParseLib.h>
+ #include <IndustryStandard/Acpi.h>
+ #include <Coreboot.h>
++
++/**
++  Map a coreboot memory type to the E820-style encoding used by UefiPayloadEntry.
++
++  The numeric values must stay in sync with the E820_* definitions in UefiPayloadEntry.h.
++
++**/
++STATIC
++UINT8
++CbMemTypeToE820Type (
++  IN UINT32  CbType
++  )
++{
++  switch (CbType) {
++    case CB_MEM_RAM:
++      return 1;  // E820_RAM
++    case CB_MEM_RESERVED:
++      return 2;  // E820_RESERVED
++    case CB_MEM_ACPI:
++      return 3;  // E820_ACPI
++    case CB_MEM_NVS:
++      return 4;  // E820_NVS
++    case CB_MEM_UNUSABLE:
++      return 5;  // E820_UNUSABLE
++    //
++    // Vendor-reserved and table ranges are still DRAM from coreboot's point of
++    // view and must not be treated as "disabled" memory. Describe them as
++    // reserved memory to the E820 consumer.
++    //
++    case CB_MEM_VENDOR_RSVD:
++    case CB_MEM_TABLE:
++      return 2;  // E820_RESERVED
++    default:
++      //
++      // Anything unknown should not be given to the OS as usable.
++      //
++      return 8;  // E820_UNDEFINED
++  }
++}
++
+ #include <Guid/CfrSetupMenuGuid.h>
+ #include <Guid/SdhciNonPciInfoGuid.h>
+ #include <UniversalPayload/PciRootBridges.h>
+@@ -442,7 +482,7 @@ ParseMemoryInfo (
+     Range          = MEM_RANGE_PTR (Rec, Index);
+     MemoryMap.Base = cb_unpack64 (Range->start);
+     MemoryMap.Size = cb_unpack64 (Range->size);
+-    MemoryMap.Type = (UINT8)Range->type;
++    MemoryMap.Type = CbMemTypeToE820Type (Range->type);
+     MemoryMap.Flag = 0;
+     MemInfoCallback (&MemoryMap, Params);
+   }

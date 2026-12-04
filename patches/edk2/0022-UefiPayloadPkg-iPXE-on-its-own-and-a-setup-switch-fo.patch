@@ -15,7 +15,10 @@ PlatformBootManagerLib registered the iPXE boot option whenever the
 file was there. Now it also reads the "ipxe_boot" switch of the coreboot
 setup menu, which CfrSetupMenuDxe keeps as a variable of
 gEficorebootNvDataGuid: off, the option is deleted instead; absent or
-on, as before.
+on, as before. The options of the file are found as
+PlatformRegisterFvBootOption () finds them since MrChromebox's
+7990a4a9ce76, by the file GUID of their firmware volume node
+(BootOptionReferencesFvFileGuid ()).
 
 TEST=tools/qemu-smoke.py of ouroBIOS at every build: iPXE started from
 the boot manager gets an address from QEMU's DHCP and runs the script of
@@ -27,18 +30,18 @@ Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
 
 ---
- .../PlatformBootManager.c                     | 81 +++++++++++++++++--
+ .../PlatformBootManager.c                     | 75 +++++++++++++++++--
  .../PlatformBootManagerLib.inf                |  1 +
  UefiPayloadPkg/UefiPayloadPkg.dsc             |  8 +-
  UefiPayloadPkg/UefiPayloadPkg.fdf             | 18 +++--
- 4 files changed, 90 insertions(+), 18 deletions(-)
+ 4 files changed, 84 insertions(+), 18 deletions(-)
 
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-index cee1deeae..9fca1a747 100644
+index 59bb40824..4ff4c4936 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-@@ -225,6 +225,70 @@ PlatformRegisterFvBootOption (
-   }
+@@ -279,6 +279,64 @@ PlatformRegisterFvBootOption (
+   EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
  }
  
 +/**
@@ -56,17 +59,11 @@ index cee1deeae..9fca1a747 100644
 +  EFI_BOOT_MANAGER_LOAD_OPTION  *BootOptions;
 +  UINTN                         BootOptionCount;
 +  UINTN                         Index;
-+  EFI_DEVICE_PATH_PROTOCOL      *Node;
-+  EFI_GUID                      *NodeGuid;
 +
 +  BootOptions = EfiBootManagerGetLoadOptions (&BootOptionCount, LoadOptionTypeBoot);
 +  for (Index = 0; Index < BootOptionCount; Index++) {
-+    for (Node = BootOptions[Index].FilePath; !IsDevicePathEnd (Node); Node = NextDevicePathNode (Node)) {
-+      NodeGuid = EfiGetNameGuidFromFwVolDevicePathNode ((MEDIA_FW_VOL_FILEPATH_DEVICE_PATH *)Node);
-+      if ((NodeGuid != NULL) && CompareGuid (NodeGuid, FileGuid)) {
-+        EfiBootManagerDeleteLoadOptionVariable (BootOptions[Index].OptionNumber, LoadOptionTypeBoot);
-+        break;
-+      }
++    if (BootOptionReferencesFvFileGuid (&BootOptions[Index], FileGuid)) {
++      EfiBootManagerDeleteLoadOptionVariable (BootOptions[Index].OptionNumber, LoadOptionTypeBoot);
 +    }
 +  }
 +
@@ -108,7 +105,7 @@ index cee1deeae..9fca1a747 100644
  EFI_HANDLE BootManagerEntryNotifyHandle1;
  EFI_HANDLE BootManagerEntryNotifyHandle2;
  EFI_HANDLE BootManagerContinueNotifyHandle;
-@@ -494,14 +558,19 @@ PlatformBootManagerAfterConsole (
+@@ -548,14 +606,19 @@ PlatformBootManagerAfterConsole (
    PlatformRegisterFvBootOption (&gUefiShellFileGuid, L"UEFI Shell", LOAD_OPTION_ACTIVE);
  
    //
@@ -133,7 +130,7 @@ index cee1deeae..9fca1a747 100644
 +    }
    }
  
-   if (FixedPcdGetBool (PcdBootManagerEscape)) {
+   //
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
 index c4b5bdfe5..e322a95d4 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
@@ -147,10 +144,10 @@ index c4b5bdfe5..e322a95d4 100644
  [Protocols]
    gEfiGenericMemTestProtocolGuid  ## CONSUMES
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index 782b6c32b..999a0938d 100644
+index b6381efd1..d093fa740 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
-@@ -218,10 +218,10 @@
+@@ -214,10 +214,10 @@
    DEFINE NETWORK_SNP_ENABLE             = TRUE
  !endif
  
@@ -166,7 +163,7 @@ index 782b6c32b..999a0938d 100644
  !include NetworkPkg/NetworkDefines.dsc.inc
  
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index d39e9bad4..dac49694b 100644
+index 94d53dbd2..f4417494c 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
 @@ -496,14 +496,6 @@ INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
@@ -199,8 +196,8 @@ index d39e9bad4..dac49694b 100644
 +!endif
 +
  #
- # Network modules (only available on X64)
- # Available at https://www.realtek.com and https://asix.com.tw
+ # Shell
+ #
 -- 
 2.43.0
 

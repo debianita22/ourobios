@@ -6,7 +6,9 @@ of TianoCore (`2970e5699ba6`, 2026-08-12) and 100 commits of MrChromebox on
 top of it, then the patches of [`patches/edk2`](../patches/edk2) (43 in
 v1.5.0, 53 now) and those of [`patches/lvglpkg`](../patches/lvglpkg) (18
 then, 20 now). From
-v1.6.0 it is the same sources on the TianoCore tag ([step (d)](#step-d-the-boards-on-the-package)).
+v1.6.0 it is the same sources on the TianoCore tag ([step (d)](#step-d-the-boards-on-the-package));
+from v1.8.0 they come from `7b08bcafb3e4`, 17 commits later on the same
+branch and tag ([the commits after `6c14abf`](#the-commits-after-6c14abf-v180)).
 This page lists those 100
 commits with what each becomes when the payload moves to TianoCore, in the
 order of [the roadmap](roadmap.md#edk-ii-from-tianocore): (a) TianoCore as
@@ -241,7 +243,7 @@ The other *drop* ones, as looked at for v1.6.0:
   directories out of TianoCore's tree (`LEFT_OUT`), so the commit that
   adds each and the patch that removes it take no number in
   `patches/tianocore`, and the other numbers stay; what `5342f42` adds
-  outside its directory stays in `tianocore/0060`, and `tianocore/0120`
+  outside its directory stays in `tianocore/0060`, and `tianocore/0133`
   takes it out again, because `94a236511` (the boot media record) is
   written against it. Done after v1.6.2-rc1: `d7597bb` (HS400 enhanced strobe, in the
   `SdMmcPciHcDxe` that drives the SD reader of the W541), reverted by
@@ -252,10 +254,13 @@ The other *drop* ones, as looked at for v1.6.0:
   *upstream*: besides the UFS fix, which is not built, it guards
   `BmEnumerateBootOptions()` against a block device without a device
   path, which every board wants. `0a270f8` stays too, moved to *carry*: on the
-  M920x it is what keeps BAR 0 of the SPI controller (0xfe010000, above
+  M920x it is what kept BAR 0 of the SPI controller (0xfe010000, above
   the ECAM window) out of the root bridge aperture, which otherwise would
-  grow over the reserved ECAM and fail with the whole PCI bus (PCI-09 of
-  `tools/hw-report.py` shows that BAR as the one left out). `6cf55e1`
+  have grown over the reserved ECAM and failed with the whole PCI bus
+  (PCI-09 of `tools/hw-report.py` showed that BAR as the one left out). From
+  v1.8.0 MrChromebox's `7dfa8604f0b4` replaces its check with two
+  apertures, one on each side of the ECAM window, and the BAR is in the
+  one above. `6cf55e1`
   stays as well, moved to *carry*: `c4fdec0a83d6` and the MTRR series
   before it are in the TianoCore tag, but they only stop `MtrrLib` from
   trampling what is there; `CpuDxe` still writes the MTRRs whenever a
@@ -268,6 +273,60 @@ The other *drop* ones, as looked at for v1.6.0:
   stands in TianoCore (none merged, four open pull requests of
   MrChromebox's, half of `b8d0242` merged after the tag, four proposed by
   Star Labs and closed): [docs/upstream/edk2-series.md](upstream/edk2-series.md).
+
+## The commits after `6c14abf` (v1.8.0)
+
+`tools/upstream.sh edk2` reported `uefipayload_2608` 17 commits past
+`6c14abf865e0` (issue #15); `7b08bcafb3e4` (2026-11-20) is still on
+`edk2-stable202608`, and `uefipayload_2608` the newest `uefipayload_AAMM`
+branch. `EDK2_MRCHROMEBOX_COMMIT` moved there, `patches/edk2` was rebased
+on it (`git range-diff` with the series on `6c14abf`) and
+`tools/edk2-import.py` made the package and `patches/tianocore` again:
+the 14 commits that change TianoCore's files are `tianocore/0080-0093`
+(four of those numbers unused, as below), and the patches of
+`patches/edk2` moved from 0080-0127 to 0094-0140. What changed in the
+series:
+
+- `edk2/0052` (the ECAM window as reserved memory, a backport of
+  `a87a9b251566`, which MrChromebox had taken off his branch) is gone:
+  `21e9e14133b1` and `959ce4edba74` do the same in another way, the
+  window MMIO in the GCD for DXE and a reserved memory allocation HOB over
+  it for the memory map of the OS. Its number stays unused.
+- `edk2/0022`, `0023`, `0026`, `0035` and `0037` are the same changes
+  on the new `.fdf`, `.dec` and `PlatformBootManager.c`: the binary
+  network drivers of Realtek and ASIX are gone from the `.fdf`
+  (`22b4323135b1`), the a priori list has the GOP also for the boot
+  splash, the early return of `f371c04dfcb1` comes after the iPXE and
+  CSMWrap options. `edk2/0022` finds the options of a file of the volume
+  with `BootOptionReferencesFvFileGuid()` of `7990a4a9ce76`, `edk2/0053`
+  frees the device path that `BdsGetFvFileDevicePath()` now copies.
+- `edk2/0027`: `EXTRA_FS_DRIVERS=FALSE` keeps EfiFs's ext2 driver, which
+  reads ext4 (`84b1daf1fbf1` took out rEFInd's ext4 driver), and leaves
+  out exFAT and NTFS.
+- `edk2/0055` and `0063` only follow the context.
+- `tools/edk2-import.py`: `CbfsAssetLib` and `gUefiPayloadCbfsLogoGuid`
+  in `PACKAGE_DECLS`, `CbfsAssetLib.h` in `PACKAGE_HEADERS`: only the
+  package uses them.
+
+| Commit | Subject | Becomes | Note | Now |
+|---|---|---|---|---|
+| `7dfa860` | UefiPayloadPkg: PciHostBridgeLib: Fix aperature split | carry | with `0a270f8`: an aperture below the ECAM window and one above, in place of the BAR left out; on the M920x the SPI controller's BAR is now in the one above (PCI-09) | `tianocore/0080` |
+| `959ce4e` | MdeModulePkg/Core: Preserve reserved MMIO allocation HOBs | upstream | with `21e9e14`, in place of `edk2/0052` | `tianocore/0081` |
+| `21e9e14` | UefiPayloadPkg: Reserve ECAM without hiding MMIO from DXE | upstream | `fwts mcfg` (CONF-07) to check on both boards | `tianocore/0082` |
+| `a34b734` | MdeModulePkg/HobPrintLib: Fix CPU HOB format specifiers | upstream | | `tianocore/0083` |
+| `f371c04` | UefiPayloadPkg: Hide boot hints when timeout is zero | package | `PlatformBootManagerLib` | package (0084 unused) |
+| `9190c9d` | UefiPayloadPkg/CbParseLib: Fix inconsistent memory map | upstream | coreboot's table and CBMEM ranges were passed with their coreboot type, 16, which the payload handled as reserved anyway: no change for the boards | `tianocore/0085` |
+| `a689dea` | UefiPayloadPkg: Honor explicit CPU timer selection | package | `.dsc`: without `-D CPU_TIMER_LIB_ENABLE=TRUE`, which coreboot's Makefile of this pin never passes, `AcpiTimerLib` as before | package |
+| `6f74d69` | UefiPayloadPkg: Add CbfsAssetLib and rewire CBFS GOP loading | package | `CbfsAssetLib`; PlatformGopPolicy is not built | package (0086 unused) |
+| `b874c82` | MdeModulePkg/LogoDxe: Add support for loading logo from FV | merged | in master after the tag (`d1c50b3609e8`): the logo of `PcdLogoFileGuid` from a volume, else the one in the driver | `tianocore/0087` |
+| `22b4323` | UefiPayloadPkg: Prefer CBFS logo/iPXE; UNDI from CBFS only | package | `CbfsPayloadAssetsDxe`; the CBFS of the boards has no logo and no iPXE, so the splash and iPXE are those of the payload; the binary network drivers go | package (0088 unused) |
+| `7990a4a` | UefiPayloadPkg: Dedupe FV boot options by file GUID | package | `PlatformBootManagerLib`: an iPXE or CSMWrap option whose volume moved is replaced instead of added again | package (0089 unused) |
+| `f248a68` | MdeModulePkg/BmBoot: Treat network boot paths as external | carry | with `d8205d0` (PrioritizeInternal) | `tianocore/0090` |
+| `84b1daf` | UefiPayloadPkg: Update FSDrivers to EfiFs v1.13 and ntfs-3g 1.9 | package | ext2 of EfiFs (GPL-3.0-or-later) reads ext4, rEFInd's ext4 gone (`edk2/0027`) | package |
+| `3a44c9b` | NetworkPkg: Add PXE ICMP fragment-copy tests | merged | in master after the tag (`14cdbb86a1a4`); NetworkPkg is not in the boards' payload (iPXE has its own stack) | `tianocore/0091` |
+| `bd05c94` | NetworkPkg/UefiPxeBcDxe: Fix ICMP buffer overflow in IPv4/IPv6 handlers (CVE-2026-97631) | merged | in master after the tag (`560ed9b5b146`); not in the boards' payload | `tianocore/0092` |
+| `1a1f9ed` | NetworkPkg/UefiPxeBcDxe: Clear ICMP error buffer before copying | merged | in master after the tag (`fa789071ff0b`); not in the boards' payload | `tianocore/0093` |
+| `7b08bca` | UefiPayloadPkg/EcAcpiBatteryStatusDxe: Reduce boot time | package | the EC probed only for its SMBIOS vendor (`LENOVO` on both boards) and only if its port answers | package |
 
 ## Setup menu and the other screens of the firmware
 
@@ -388,7 +447,7 @@ with the stable tag that takes the new OpenSSL.
 | `dde0798` | FatPkg: Fix FAT32 mount on small 4K-sector ESP partitions | upstream |  | `tianocore/0040` |
 | `97a12e8` | MdeModulePkg/ScsiDiskDxe: Don't fail media detection on FUA query error | merged | in master after the tag | `tianocore/0044` |
 | `6aa87d0` | Revert "UefiPayloadPkg: Add AmdPcoSdhciDxe driver for AMD Picasso eMMC" | drop | reverts 88b95ba | left out with 88b95ba (0059 unused) |
-| `5342f42` | UefiPayloadPkg: Add SdhciNonPciDxe for non-PCI SDHCI | drop | no such controller | left out (`edk2/0055`); `tianocore/0060` keeps its record and parser, `tianocore/0120` takes them out |
+| `5342f42` | UefiPayloadPkg: Add SdhciNonPciDxe for non-PCI SDHCI | drop | no such controller | left out (`edk2/0055`); `tianocore/0060` keeps its record and parser, `tianocore/0133` takes them out |
 | `acf9505` | MdeModulePkg/Usb: Warm reset downstream SuperSpeed ports | upstream |  | `tianocore/0061` |
 | `d7597bb` | MdeModulePkg/SdMmcPciHcDxe: add HS400 Enhanced Strobe for Intel eMMC | drop | no eMMC | left out from v1.6.2 (`edk2/0059`, its revert; `REVERTED` of `edk2-import.py`, `tianocore/0062` unused) |
 | `c205ceb` | MdeModulePkg/SdMmcPciHcDxe: Don't force EmbeddedSlot for Bayhub | carry | as a091558: Libreboot's fix for SD boot on the W541 | `tianocore/0065` |
@@ -406,7 +465,7 @@ with the stable tag that takes the new OpenSSL.
 | `7f7b9c7` | UefiPayloadPkg: drop Platform override config | package |  | package |
 | `9701a6f` | MdeModulePkg/FaultTolerantWrite: Don't check for block alignment | carry | SMMSTORE blocks; in [step (a)](#step-a-edk2-stable202608-in-qemu) FTW sets up its work space on the 512 KiB SMMSTORE without it, a fault tolerant write (a reclaim of the store) is still to be seen | `tianocore/0017` |
 | `2deb904` | UefiPayloadPkg: Check more ACPI tables | carry |  | `tianocore/0020` |
-| `0a270f8` | UefiPayloadPkg/Library/PciHostBridgeLib: Add warning for coreboot/EDK2 incompability | carry | not only a warning: when the root bridge aperture would grow over reserved memory to take a memory BAR of bus 0, the BAR stays out of it, and the payload's drivers then cannot reach that device. Needed on the M920x (checked after v1.6.2-rc1, PCI-09 of `tools/hw-report.py`): BAR 0 of the SPI controller `00:1f.5`, fixed at 0xfe010000, sits above the ECAM window (0xe0000000-0xefffffff, reserved memory from v1.6.0, `edk2/0052`); without the check the aperture would grow from 0xbecb9000 over the ECAM to 0xfe010fff, and `PciHostBridgeDxe` would fail on the reserved range, the whole PCI bus with it. The W541 has no such BAR. Kept; for upstream, the check as a fix of the aperture rather than a warning | `tianocore/0024` |
+| `0a270f8` | UefiPayloadPkg/Library/PciHostBridgeLib: Add warning for coreboot/EDK2 incompability | carry | not only a warning: when the root bridge aperture would grow over reserved memory to take a memory BAR of bus 0, the BAR stays out of it, and the payload's drivers then cannot reach that device. Needed on the M920x (checked after v1.6.2-rc1, PCI-09 of `tools/hw-report.py`): BAR 0 of the SPI controller `00:1f.5`, fixed at 0xfe010000, sits above the ECAM window (0xe0000000-0xefffffff, reserved memory from v1.6.0, `edk2/0052`); without the check the aperture would grow from 0xbecb9000 over the ECAM to 0xfe010fff, and `PciHostBridgeDxe` would fail on the reserved range, the whole PCI bus with it. The W541 has no such BAR. Kept; for upstream, the check as a fix of the aperture rather than a warning, which MrChromebox's `7dfa8604f0b4` is (v1.8.0, below) | `tianocore/0024` |
 | `4b57ca5` | UefiPayloadPkg: Set PcdCpuFeaturesInitOnS3Resume to FALSE for coreboot | package | a PCD of the .dsc | package |
 | `252f6d2` | UefiPayloadPkg: Extend SmmStoreLib for 64-bit MMIO store | upstream | SmmStoreLib | `tianocore/0028` |
 | `1c39058` | UefiPayloadPkg/Library/CbParseLib: Populate root bridges info from HOB | upstream | CbParseLib | `tianocore/0035` |

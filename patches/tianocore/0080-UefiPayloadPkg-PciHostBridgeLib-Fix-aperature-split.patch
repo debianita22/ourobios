@@ -1,0 +1,390 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Patrick Rudolph <patrick.rudolph@9elements.com>
+Date: Mon, 9 Nov 2026 12:01:04 +0100
+Subject: [PATCH] UefiPayloadPkg: PciHostBridgeLib: Fix aperature split
+
+[ouroBIOS: commit 7dfa8604f0b4 of MrChromebox's edk2, as it is]
+
+The MMCONF window must not be covered by the PCI aperature. The existing
+workaround PcatPciRootBridgeWarnAboutBrokenFW() dropped PCI BARs on the
+"wrong" side, but ignored PCI bridges.
+
+On AMD platforms the bridge devices might have aperatures below the MMCONF
+window, while PCI BARs are placed above the MMCONF window.
+
+Replace the workaround and create two seperate aperatures by using the
+Mem and PMem aperature to cover the MMIO space below the MMCONF window
+and the MMIO space above the MMCONF window. Since both aperatures are
+marked as EFI_MEMORY_UC, there's no problem reusing the PMem aperature.
+
+TEST=The MMCONF window is not covered by the aperature on AMD/Jaguar, where
+     PCI BARs are placed below and above the MMCONF window by coreboot.
+
+Signed-off-by: Patrick Rudolph <patrick.rudolph@9elements.com>
+---
+ .../PciHostBridgeLib/PciHostBridgeLib.inf     |   4 +
+ .../PciHostBridgeLib/PciHostBridgeSupport.c   | 220 ++++++++----------
+ 2 files changed, 107 insertions(+), 117 deletions(-)
+
+diff --git a/UefiPayloadPkg/Library/PciHostBridgeLib/PciHostBridgeLib.inf b/UefiPayloadPkg/Library/PciHostBridgeLib/PciHostBridgeLib.inf
+index 5b19a8a0e89edf8a72bb0ed8531d30b92d847866..cb8bc11e795a801d071169498daa80e69cf07b07 100644
+--- a/UefiPayloadPkg/Library/PciHostBridgeLib/PciHostBridgeLib.inf
++++ b/UefiPayloadPkg/Library/PciHostBridgeLib/PciHostBridgeLib.inf
+@@ -37,7 +37,9 @@
+   BaseMemoryLib
+   DebugLib
+   DevicePathLib
++  HobLib
+   MemoryAllocationLib
++  PcdLib
+   PciLib
+   DxeServicesTableLib
+ 
+@@ -46,3 +48,5 @@
+ 
+ [Pcd]
+   gEfiMdeModulePkgTokenSpaceGuid.PcdPciDisableBusEnumeration
++  gEfiMdePkgTokenSpaceGuid.PcdPciExpressBaseAddress
++  gEfiMdePkgTokenSpaceGuid.PcdPciExpressBaseSize
+diff --git a/UefiPayloadPkg/Library/PciHostBridgeLib/PciHostBridgeSupport.c b/UefiPayloadPkg/Library/PciHostBridgeLib/PciHostBridgeSupport.c
+index ba04ba360bee9f494a8754e0f7dd9c8d383df158..06056cb145f45f60a4a00058103bfe53f2c75a09 100644
+--- a/UefiPayloadPkg/Library/PciHostBridgeLib/PciHostBridgeSupport.c
++++ b/UefiPayloadPkg/Library/PciHostBridgeLib/PciHostBridgeSupport.c
+@@ -16,7 +16,7 @@
+ #include <Library/MemoryAllocationLib.h>
+ #include <Library/PciHostBridgeLib.h>
+ #include <Library/PciLib.h>
+-#include <Library/DxeServicesTableLib.h>
++#include <Library/PcdLib.h>
+ #include "PciHostBridge.h"
+ 
+ /**
+@@ -54,52 +54,60 @@ PcatPciRootBridgeBarExisted (
+   EnableInterrupts ();
+ }
+ 
++/**
++  Merge a memory range into the aperture on the matching side of the MMCONF window.
++
++  Ranges below the MMCONF window go to Mem (or MemAbove4G), ranges above it go
++  to PMem (or PMemAbove4G), so no aperture can ever cover the MMCONF window.
++
++  @param[in]  Base             Base address of the range.
++  @param[in]  Limit            Inclusive limit of the range.
++  @param[in]  Mem              MMIO aperture below 4G and below MMCONF.
++  @param[in]  MemAbove4G       MMIO aperture above 4G and below MMCONF.
++  @param[in]  PMem             MMIO aperture below 4G and above MMCONF.
++  @param[in]  PMemAbove4G      MMIO aperture above 4G and above MMCONF.
++
++  @retval EFI_SUCCESS          The range was merged into an aperture.
++  @retval EFI_ACCESS_DENIED    The range overlaps the MMCONF window and was dropped.
++**/
+ STATIC
+ EFI_STATUS
+-PcatPciRootBridgeWarnAboutBrokenFW (
+-  IN  UINT64            Start,
+-  IN  UINT64            Limit
+-)
++PcatPciRootBridgeAddMemRange (
++  IN UINT64                    Base,
++  IN UINT64                    Limit,
++  IN PCI_ROOT_BRIDGE_APERTURE  *Mem,
++  IN PCI_ROOT_BRIDGE_APERTURE  *MemAbove4G,
++  IN PCI_ROOT_BRIDGE_APERTURE  *PMem,
++  IN PCI_ROOT_BRIDGE_APERTURE  *PMemAbove4G
++  )
+ {
+-  EFI_STATUS                            Status;
+-  UINTN                                 Index;
+-  UINT64                                IntersectionBase;
+-  UINT64                                IntersectionEnd;
+-  UINTN                                 NumberOfDescriptors;
+-  EFI_GCD_MEMORY_SPACE_DESCRIPTOR       *Map;
+-
+-  Status = gDS->GetMemorySpaceMap (&NumberOfDescriptors, &Map);
+-  if (EFI_ERROR (Status)) {
+-    DEBUG ((EFI_D_ERROR, "%a: %a: GetMemorySpaceMap(): %r\n",
+-      gEfiCallerBaseName, __FUNCTION__, Status));
+-    return Status;
++  PCI_ROOT_BRIDGE_APERTURE  *Aperture;
++  UINT64                    MmconfBase;
++  UINT64                    MmconfSize;
++  BOOLEAN                   AboveMmconf;
++
++  MmconfBase = PcdGet64 (PcdPciExpressBaseAddress);
++  MmconfSize = PcdGet64 (PcdPciExpressBaseSize);
++
++  if ((MmconfSize != 0) && (Base < MmconfBase + MmconfSize) && (Limit >= MmconfBase)) {
++    return EFI_ACCESS_DENIED;
+   }
+ 
+-  for (Index = 0; Index < NumberOfDescriptors; Index++) {
+-    if (Map[Index].GcdMemoryType == EfiGcdMemoryTypeNonExistent) {
+-      //
+-      // Ignore non existent entries
+-      //
+-      continue;
+-    }
++  AboveMmconf = (BOOLEAN)((MmconfSize != 0) && (Base >= MmconfBase + MmconfSize));
++  if (Base < BASE_4GB) {
++    Aperture = AboveMmconf ? PMem : Mem;
++  } else {
++    Aperture = (AboveMmconf && (MmconfBase >= BASE_4GB)) ? PMemAbove4G : MemAbove4G;
++  }
+ 
+-    IntersectionBase = MAX (Start, Map[Index].BaseAddress);
+-    IntersectionEnd = MIN (Limit, Map[Index].BaseAddress + Map[Index].Length);
+-    if (IntersectionBase >= IntersectionEnd) {
+-      //
+-      // The descriptor and the aperture don't overlap.
+-      //
+-      continue;
+-    }
++  if (Aperture->Base > Base) {
++    Aperture->Base = Base;
++  }
+ 
+-    if (Map[Index].GcdMemoryType == EfiGcdMemoryTypeReserved) {
+-      DEBUG ((EFI_D_ERROR, "%a: PCI aperature overlaps reserved memory region\n",
+-        __FUNCTION__));
+-      DEBUG ((EFI_D_ERROR, "%a: Please consider fixing EDK2 or your firmware\n",
+-        __FUNCTION__));
+-      return EFI_ACCESS_DENIED;
+-    }
++  if (Aperture->Limit < Limit) {
++    Aperture->Limit = Limit;
+   }
++
+   return EFI_SUCCESS;
+ }
+ 
+@@ -139,24 +147,22 @@ PcatPciRootBridgeParseBars (
+   IN UINTN                     BarOffsetEnd,
+   IN PCI_ROOT_BRIDGE_APERTURE  *Io,
+   IN PCI_ROOT_BRIDGE_APERTURE  *Mem,
+-  IN PCI_ROOT_BRIDGE_APERTURE  *MemAbove4G
+-
++  IN PCI_ROOT_BRIDGE_APERTURE  *MemAbove4G,
++  IN PCI_ROOT_BRIDGE_APERTURE  *PMem,
++  IN PCI_ROOT_BRIDGE_APERTURE  *PMemAbove4G
+   )
+ {
+-  UINT32                    OriginalValue;
+-  UINT32                    Value;
+-  UINT32                    OriginalUpperValue;
+-  UINT32                    UpperValue;
+-  UINT64                    Mask;
+-  UINTN                     Offset;
+-  UINTN                     LowBit;
+-  UINT64                    Base;
+-  UINT64                    Length;
+-  UINT64                    Limit;
+-  PCI_ROOT_BRIDGE_APERTURE  *MemAperture;
+-  UINT64                    NewBase;
+-  UINT64                    NewLength;
+-  EFI_STATUS                Status;
++  UINT32      OriginalValue;
++  UINT32      Value;
++  UINT32      OriginalUpperValue;
++  UINT32      UpperValue;
++  UINT64      Mask;
++  UINTN       Offset;
++  UINTN       LowBit;
++  UINT64      Base;
++  UINT64      Length;
++  UINT64      Limit;
++  EFI_STATUS  Status;
+ 
+   for (Offset = BarOffsetBase; Offset < BarOffsetEnd; Offset += sizeof (UINT32)) {
+     PcatPciRootBridgeBarExisted (
+@@ -206,8 +212,6 @@ PcatPciRootBridgeParseBars (
+           // 32bit
+           //
+           Length = ((~Length) + 1) & 0xffffffff;
+-
+-          MemAperture = Mem;
+         } else {
+           //
+           // 64bit
+@@ -225,49 +229,23 @@ PcatPciRootBridgeParseBars (
+             LowBit = LowBitSet64 (Length);
+             Length = LShiftU64 (1ULL, LowBit);
+           }
+-
+-          if (Base < BASE_4GB) {
+-            MemAperture = Mem;
+-          } else {
+-            MemAperture = MemAbove4G;
+-          }
+         }
+ 
+         Limit = Base + Length - 1;
+         if ((Base > 0) && (Base < Limit)) {
+-          NewBase = MemAperture->Base;
+-          if (MemAperture->Base > Base) {
+-            NewBase = Base;
+-          }
+-          NewLength = MemAperture->Base;
+-          if (MemAperture->Limit < Limit) {
+-            NewLength = Base;
+-          }
+-
+-          //
+-          // In case the BAR is placed on "the other side" of the MMCONF window
+-          // this would cause the aperature to cover the MMCONF window, which
+-          // isn't supported by EDK2.
+-          //
+-          Status = PcatPciRootBridgeWarnAboutBrokenFW(NewBase, NewLength);
++          Status = PcatPciRootBridgeAddMemRange (Base, Limit, Mem, MemAbove4G, PMem, PMemAbove4G);
+           if (EFI_ERROR (Status)) {
+-            DEBUG ((EFI_D_ERROR, "%a: Not adding PCI %x:%x.%x BAR@%d %x:%x to aperature\n",
+-              __FUNCTION__,
++            DEBUG ((
++              DEBUG_ERROR,
++              "%a: PCI %x:%x.%x BAR@0x%x 0x%lx-0x%lx overlaps MMCONF, not added to aperture\n",
++              __func__,
+               Bus,
+               Device,
+               Function,
+               Offset,
+               Base,
+-              Limit));
+-            continue;
+-          }
+-
+-          if (MemAperture->Base > Base) {
+-            MemAperture->Base = Base;
+-          }
+-
+-          if (MemAperture->Limit < Limit) {
+-            MemAperture->Limit = Limit;
++              Limit
++              ));
+           }
+         }
+       }
+@@ -275,8 +253,6 @@ PcatPciRootBridgeParseBars (
+   }
+ }
+ 
+-STATIC PCI_ROOT_BRIDGE_APERTURE  mNonExistAperture = { MAX_UINT64, 0 };
+-
+ /**
+   Scan for all root bridges in platform.
+ 
+@@ -303,9 +279,11 @@ ScanForRootBridges (
+   PCI_ROOT_BRIDGE_APERTURE  Io;
+   PCI_ROOT_BRIDGE_APERTURE  Mem;
+   PCI_ROOT_BRIDGE_APERTURE  MemAbove4G;
+-  PCI_ROOT_BRIDGE_APERTURE  *MemAperture;
++  PCI_ROOT_BRIDGE_APERTURE  PMem;
++  PCI_ROOT_BRIDGE_APERTURE  PMemAbove4G;
+   PCI_ROOT_BRIDGE           *RootBridges;
+   UINTN                     BarOffsetEnd;
++  EFI_STATUS                Status;
+ 
+   *NumberOfRootBridges = 0;
+   RootBridges          = NULL;
+@@ -322,7 +300,9 @@ ScanForRootBridges (
+     ZeroMem (&Io, sizeof (Io));
+     ZeroMem (&Mem, sizeof (Mem));
+     ZeroMem (&MemAbove4G, sizeof (MemAbove4G));
+-    Io.Base = Mem.Base = MemAbove4G.Base = MAX_UINT64;
++    ZeroMem (&PMem, sizeof (PMem));
++    ZeroMem (&PMemAbove4G, sizeof (PMemAbove4G));
++    Io.Base = Mem.Base = MemAbove4G.Base = PMem.Base = PMemAbove4G.Base = MAX_UINT64;
+     //
+     // Scan all the PCI devices on the primary bus of the PCI root bridge
+     //
+@@ -356,7 +336,6 @@ ScanForRootBridges (
+         // Read the entire PCI Configuration Header
+         //
+         PciReadBuffer (Address, sizeof (Pci), &Pci);
+-
+         //
+         // Increment the number of PCI device found on the primary bus of the
+         // PCI root bridge
+@@ -417,18 +396,23 @@ ScanForRootBridges (
+           Base  = ((UINT32)Pci.Bridge.MemoryBase & 0xfff0) << 16;
+           Limit = (((UINT32)Pci.Bridge.MemoryLimit & 0xfff0) << 16) | 0xfffff;
+           if ((Base > 0) && (Base < Limit)) {
+-            if (Mem.Base > Base) {
+-              Mem.Base = Base;
+-            }
+-
+-            if (Mem.Limit < Limit) {
+-              Mem.Limit = Limit;
++            Status = PcatPciRootBridgeAddMemRange (Base, Limit, &Mem, &MemAbove4G, &PMem, &PMemAbove4G);
++            if (EFI_ERROR (Status)) {
++              DEBUG ((
++                DEBUG_ERROR,
++                "%a: PCI %x:%x.%x memory window 0x%lx-0x%lx overlaps MMCONF, not added to aperture\n",
++                __func__,
++                PrimaryBus,
++                Device,
++                Function,
++                Base,
++                Limit
++                ));
+             }
+           }
+ 
+           //
+           // Get the Prefetchable Memory range that the PPB is decoding
+-          // and merge it into Memory range
+           //
+           Value = Pci.Bridge.PrefetchableMemoryBase & 0x0f;
+           Base  = ((UINT32)Pci.Bridge.PrefetchableMemoryBase & 0xfff0) << 16;
+@@ -441,18 +425,18 @@ ScanForRootBridges (
+           }
+ 
+           if ((Base > 0) && (Base < Limit)) {
+-            if (Base < BASE_4GB) {
+-              MemAperture = &Mem;
+-            } else {
+-              MemAperture = &MemAbove4G;
+-            }
+-
+-            if (MemAperture->Base > Base) {
+-              MemAperture->Base = Base;
+-            }
+-
+-            if (MemAperture->Limit < Limit) {
+-              MemAperture->Limit = Limit;
++            Status = PcatPciRootBridgeAddMemRange (Base, Limit, &Mem, &MemAbove4G, &PMem, &PMemAbove4G);
++            if (EFI_ERROR (Status)) {
++              DEBUG ((
++                DEBUG_ERROR,
++                "%a: PCI %x:%x.%x prefetchable window 0x%lx-0x%lx overlaps MMCONF, not added to aperture\n",
++                __func__,
++                PrimaryBus,
++                Device,
++                Function,
++                Base,
++                Limit
++                ));
+             }
+           }
+ 
+@@ -501,7 +485,9 @@ ScanForRootBridges (
+           BarOffsetEnd,
+           &Io,
+           &Mem,
+-          &MemAbove4G
++          &MemAbove4G,
++          &PMem,
++          &PMemAbove4G
+           );
+ 
+         //
+@@ -588,8 +574,8 @@ ScanForRootBridges (
+         &Io,
+         &Mem,
+         &MemAbove4G,
+-        &mNonExistAperture,
+-        &mNonExistAperture,
++        &PMem,
++        &PMemAbove4G,
+         &RootBridges[*NumberOfRootBridges]
+         );
+       RootBridges[*NumberOfRootBridges].ResourceAssigned = TRUE;

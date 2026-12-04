@@ -567,7 +567,8 @@ the EDK II files it derives from, but for the file system drivers of
 (see above).
 The images also carry, built from source at the commits each release
 names, EDK II of TianoCore with MrChromebox's modules (BSD-2-Clause-Patent; of
-`FSDrivers`, the ext4 driver of rEFInd, GPL-2.0), LvglPkg and LVGL (MIT), iPXE (GPL-2.0-or-later
+`FSDrivers`, the ext2 driver of EfiFs, which reads ext2, ext3 and ext4,
+GPL-3.0-or-later, from v1.8.0; up to v1.7.0 the ext4 driver of rEFInd, GPL-2.0), LvglPkg and LVGL (MIT), iPXE (GPL-2.0-or-later
 for the build with the Intel driver) and CSMWrap (LGPL-2.1) with SeaBIOS
 (LGPL-3.0). The setup and the update screen draw their text with Montserrat
 (SIL Open Font License 1.1) and icons of Font Awesome Free (CC BY 4.0), as

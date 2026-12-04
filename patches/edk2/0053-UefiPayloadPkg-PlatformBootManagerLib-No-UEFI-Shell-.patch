@@ -13,16 +13,25 @@ BootOrder and in the boot menu, and only fails when chosen.
 Register the Shell when a volume has it, as before; otherwise delete the
 options that start its file, as for iPXE and CSMWrap when they are
 turned off (PlatformRemoveFvBootOption ()). Nothing changes with the
-Shell in the volume.
+Shell in the volume. The device path that BdsGetFvFileDevicePath ()
+returns is a copy that the caller frees (MrChromebox's 7990a4a9ce76).
 ---
- .../PlatformBootManagerLib/PlatformBootManager.c       | 10 ++++++++--
- 1 file changed, 8 insertions(+), 2 deletions(-)
+ .../PlatformBootManagerLib/PlatformBootManager.c    | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
 
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-index 3d77b5e8f60..525025906e2 100644
+index e02d4a9c0..3e37f6d5a 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-@@ -766,9 +766,15 @@ PlatformBootManagerAfterConsole (
+@@ -782,6 +782,7 @@ PlatformBootManagerAfterConsole (
+   EFI_GRAPHICS_OUTPUT_BLT_PIXEL  Black;
+   EFI_GRAPHICS_OUTPUT_BLT_PIXEL  White;
+   EFI_STATUS                     Status;
++  EFI_DEVICE_PATH_PROTOCOL       *ShellPath;
+ 
+   Black.Blue = Black.Green = Black.Red = Black.Reserved = 0;
+   White.Blue = White.Green = White.Red = White.Reserved = 0xFF;
+@@ -814,9 +815,17 @@ PlatformBootManagerAfterConsole (
    }
  
    //
@@ -32,7 +41,9 @@ index 3d77b5e8f60..525025906e2 100644
 +  // would only fail.
    //
 -  PlatformRegisterFvBootOption (&gUefiShellFileGuid, L"UEFI Shell", LOAD_OPTION_ACTIVE);
-+  if (BdsGetFvFileDevicePath (&gUefiShellFileGuid) != NULL) {
++  ShellPath = BdsGetFvFileDevicePath (&gUefiShellFileGuid);
++  if (ShellPath != NULL) {
++    FreePool (ShellPath);
 +    PlatformRegisterFvBootOption (&gUefiShellFileGuid, L"UEFI Shell", LOAD_OPTION_ACTIVE);
 +  } else {
 +    PlatformRemoveFvBootOption (&gUefiShellFileGuid);

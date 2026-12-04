@@ -6,9 +6,12 @@ Subject: [PATCH] UefiPayloadPkg: Build switches for UHCI, EBC and the extra
 
 UHCI_ENABLE, EBC_ENABLE and EXTRA_FS_DRIVERS, all TRUE by default, so
 that a platform without UHCI controllers, option ROMs in EFI byte code
-or a need to read NTFS, exFAT and ext2 volumes from the firmware can
-leave those drivers out, as UFS_ENABLE already allows for UFS. The ext4
-driver stays in: it reads a Linux boot volume.
+or a need to read NTFS and exFAT volumes from the firmware can leave
+those drivers out, as UFS_ENABLE already allows for UFS. The ext2 driver
+of EfiFs stays in: it reads ext2, ext3 and ext4, a Linux boot volume.
+Since MrChromebox's 84b1daf1fbf1 (EfiFs v1.13) it is the only ext4
+driver of the volume; up to that commit the ext4 driver of rEFInd stayed
+in and the ext2 driver went with NTFS and exFAT.
 
 TEST=The payload of the W541 builds with the four switches off
 (CONFIG_EDK2_CUSTOM_BUILD_PARAMS of the ouroBIOS defconfigs), about 110
@@ -24,7 +27,7 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  2 files changed, 17 insertions(+), 2 deletions(-)
 
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index 33c5bf008..b4f6dd170 100644
+index e70996dd6..0258a11f5 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
 @@ -47,6 +47,9 @@
@@ -37,7 +40,7 @@ index 33c5bf008..b4f6dd170 100644
    DEFINE CAPSULE_SUPPORT              = FALSE
    DEFINE LOCKBOX_SUPPORT              = FALSE
    DEFINE LOAD_OPTION_ROMS             = FALSE
-@@ -1331,7 +1334,9 @@
+@@ -1336,7 +1339,9 @@
  !endif
    MdeModulePkg/Universal/TimeDateSettingsDxe/TimeDateSettingsDxe.inf
    MdeModulePkg/Universal/PlatformDriOverrideDxe/PlatformDriOverrideDxe.inf
@@ -47,7 +50,7 @@ index 33c5bf008..b4f6dd170 100644
  
    UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf
    UefiPayloadPkg/EcAcpiBatteryStatusDxe/EcAcpiBatteryStatusDxe.inf
-@@ -1410,7 +1415,9 @@
+@@ -1415,7 +1420,9 @@
    #
    # Usb Support
    #
@@ -58,10 +61,10 @@ index 33c5bf008..b4f6dd170 100644
    MdeModulePkg/Bus/Pci/XhciDxe/XhciDxe.inf
    MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBusDxe.inf
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index a27017918..d4bea3c71 100644
+index 17e662615..cd49f8922 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
-@@ -346,7 +346,9 @@ INF LvglPkg/LvglSetupDxe/LvglSetupDxe.inf
+@@ -348,7 +348,9 @@ INF LvglPkg/LvglSetupDxe/LvglSetupDxe.inf
  INF MdeModulePkg/Universal/DisplayEngineDxe/DisplayEngineDxe.inf
  !endif
  INF MdeModulePkg/Universal/TimeDateSettingsDxe/TimeDateSettingsDxe.inf
@@ -71,28 +74,27 @@ index a27017918..d4bea3c71 100644
  INF UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf
  INF UefiPayloadPkg/EcAcpiBatteryStatusDxe/EcAcpiBatteryStatusDxe.inf
  
-@@ -428,15 +430,19 @@ INF FatPkg/EnhancedFatDxe/Fat.inf
+@@ -430,14 +432,18 @@ INF FatPkg/EnhancedFatDxe/Fat.inf
  # Filesystem drivers
  #
  !if $(ARCH) == IA32
-+INF  RuleOverride=BINARY USE = IA32 FSDrivers/ext4.inf
-+!if $(EXTRA_FS_DRIVERS) == TRUE
- INF  RuleOverride=BINARY USE = IA32 FSDrivers/exfat.inf
+-INF  RuleOverride=BINARY USE = IA32 FSDrivers/exfat.inf
  INF  RuleOverride=BINARY USE = IA32 FSDrivers/ext2.inf
++!if $(EXTRA_FS_DRIVERS) == TRUE
++INF  RuleOverride=BINARY USE = IA32 FSDrivers/exfat.inf
  INF  RuleOverride=BINARY USE = IA32 FSDrivers/ntfs.inf
--INF  RuleOverride=BINARY USE = IA32 FSDrivers/ext4.inf
 +!endif
  !else
-+INF  RuleOverride=BINARY USE = X64 FSDrivers/ext4.inf
-+!if $(EXTRA_FS_DRIVERS) == TRUE
- INF  RuleOverride=BINARY USE = X64 FSDrivers/exfat.inf
+-INF  RuleOverride=BINARY USE = X64 FSDrivers/exfat.inf
  INF  RuleOverride=BINARY USE = X64 FSDrivers/ext2.inf
++!if $(EXTRA_FS_DRIVERS) == TRUE
++INF  RuleOverride=BINARY USE = X64 FSDrivers/exfat.inf
  INF  RuleOverride=BINARY USE = X64 FSDrivers/ntfs.inf
--INF  RuleOverride=BINARY USE = X64 FSDrivers/ext4.inf
-+!endif
  !endif
++!endif
  
  #
+ # SD/eMMC Support
 @@ -464,7 +470,9 @@ INF  SecurityPkg/Tcg/Tcg2Config/Tcg2ConfigDxe.inf
  #
  # Usb Support

@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matt DeVillier <matt.devillier@gmail.com>
+Date: Sat, 14 Nov 2026 10:11:12 -0600
+Subject: [PATCH] MdeModulePkg/BmBoot: Treat network boot paths as external
+
+[ouroBIOS: commit f248a68be339 of MrChromebox's edk2, as it is]
+
+PrioritizeInternal inserts non-removable options at the front of
+BootOrder. PXE/HTTP LoadFile paths have no BlockIo, so they were
+misclassified as internal and became the first boot device. Treat
+MAC/IPv4/IPv6/URI messaging nodes like USB (external).
+
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ .../Library/UefiBootManagerLib/BmBoot.c       | 27 ++++++++++++++-----
+ 1 file changed, 20 insertions(+), 7 deletions(-)
+
+diff --git a/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c b/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
+index 381716eceb52adfcde05a1c4ec353788166aea41..e6bb88b228e40d08aeb7756a972d67496b03587c 100644
+--- a/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
++++ b/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
+@@ -2841,16 +2841,29 @@ EfiBootManagerRefreshAllBootOption (
+       IsRemovable = FALSE;
+ 
+       //
+-      // Check device path for USB nodes - USB devices are always external
+-      // regardless of RemovableMedia flag (some USB SSDs report as non-removable)
++      // Check device path for USB or network nodes - both are external.
++      // USB SSDs may report RemovableMedia=FALSE; PXE/HTTP LoadFile paths have
++      // no BlockIo, so without this PrioritizeInternal would treat them as
++      // internal and insert them at the front of BootOrder.
+       //
+       EFI_DEVICE_PATH_PROTOCOL  *Node;
+       for (Node = BootOptions[Index].FilePath; !IsDevicePathEnd (Node); Node = NextDevicePathNode (Node)) {
+-        if ((DevicePathType (Node) == MESSAGING_DEVICE_PATH) &&
+-            (DevicePathSubType (Node) == MSG_USB_DP))
+-        {
+-          IsRemovable = TRUE;
+-          break;
++        if (DevicePathType (Node) == MESSAGING_DEVICE_PATH) {
++          switch (DevicePathSubType (Node)) {
++            case MSG_USB_DP:
++            case MSG_MAC_ADDR_DP:
++            case MSG_IPv4_DP:
++            case MSG_IPv6_DP:
++            case MSG_URI_DP:
++              IsRemovable = TRUE;
++              break;
++            default:
++              break;
++          }
++
++          if (IsRemovable) {
++            break;
++          }
+         }
+       }
+ 

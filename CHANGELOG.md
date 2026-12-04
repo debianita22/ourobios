@@ -59,6 +59,36 @@ only with the coreboot pin (the last entry).
   reclaim on the two machines is to be measured (LOCK-11). The notes that the handler leaves when it
   refuses a reclaim are a log in the same block, the last one the
   latest (`docs/tests/v1.8.0/scripts/storeinfo.py`).
+- **EDK II: the 17 commits of MrChromebox after `6c14abf865e0`**
+  (issue #15): the package and `patches/tianocore` come from
+  `7b08bcafb3e4` of `uefipayload_2608`, still on `edk2-stable202608`
+  ([docs/edk2-migration.md](docs/edk2-migration.md#the-commits-after-6c14abf-v180)).
+  For the boards: ext4 volumes are read by the ext2 driver of EfiFs 1.13,
+  which reads ext2, ext3 and ext4, in place of rEFInd's ext4 driver, which
+  MrChromebox dropped (`edk2/0027` keeps it when the other file systems are
+  left out; it is GPL-3.0-or-later, rEFInd's was GPL-2.0); with a boot
+  time-out of 0 the boot manager no longer draws the key prompt; an iPXE
+  or CSMWrap boot option whose volume moved after an update is replaced,
+  not added a second time; the battery driver probes the EC only for the
+  board vendor of SMBIOS (`LENOVO` on both boards, so the ThinkPad EC is
+  still probed) and only after a check that its port answers, which
+  should shorten the probe where no EC answers (the M920x: to measure,
+  BOOT-01); a PXE or HTTP boot option is
+  no longer put before the internal disks. The ECAM window stays reserved
+  in the memory map of the OS by MrChromebox's way (`21e9e14133b1`),
+  which also keeps it MMIO for the payload: `edk2/0052`, the backport of
+  his earlier commit, is gone. The PCI root bridge has an aperture on each
+  side of the ECAM window (`7dfa8604f0b4`): on the M920x the BAR of the
+  SPI controller, left out up to v1.7.0, is in the one above, and
+  `tools/hw-report.py` (PCI-09) replays the new rule. The NetworkPkg fix
+  for CVE-2026-97631 and the boot logo, iPXE and network drivers read from
+  CBFS (`CbfsPayloadAssetsDxe`) come too: the payload of the boards has
+  no NetworkPkg, and their CBFS has none of those files, so the logo and
+  iPXE are the ones of the payload. **To check on the machines**: boot
+  menu entries (iPXE, CSMWrap, no duplicates), the splash, `fwts mcfg`
+  (CONF-07), PCI-09, a Linux boot from an ext4 `/boot` through the
+  firmware, the boot time (BOOT-01). The mirror needs the tag
+  `pin-7b08bcafb3e4` (`tools/upstream.sh mirror`).
 - **W541 (`nri`): the DRAM voltage is the board's** (patch 0315): the
   native RAM init took 1.5 V for a set of modules of which one is not
   DDR3L, as the MRC does, on a board that feeds 1.35 V and nothing

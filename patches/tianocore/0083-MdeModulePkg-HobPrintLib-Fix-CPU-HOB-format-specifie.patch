@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Benjamin Doron <benjamin.doron@9elements.com>
+Date: Fri, 18 Oct 2024 12:09:04 -0400
+Subject: [PATCH] MdeModulePkg/HobPrintLib: Fix CPU HOB format specifiers
+
+[ouroBIOS: commit a34b73426a84 of MrChromebox's edk2, as it is]
+
+The fields in this HOB are UINT8s, so print them as such. This avoids
+printing invalid/undefined memory, and confusing developers.
+
+Signed-off-by: Benjamin Doron <benjamin.doron@9elements.com>
+---
+ MdeModulePkg/Library/HobPrintLib/HobPrintLib.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/MdeModulePkg/Library/HobPrintLib/HobPrintLib.c b/MdeModulePkg/Library/HobPrintLib/HobPrintLib.c
+index 9a10ca077f4b73efc2fe62368f07b0b65a130418..367fbfcc28dc9c71105a0669c1b5f12c6abf0d44 100644
+--- a/MdeModulePkg/Library/HobPrintLib/HobPrintLib.c
++++ b/MdeModulePkg/Library/HobPrintLib/HobPrintLib.c
+@@ -279,8 +279,8 @@ PrintCpuHob (
+   Hob.Raw = (UINT8 *)HobStart;
+   ASSERT (HobLength >= sizeof (*Hob.Cpu));
+ 
+-  DEBUG ((DEBUG_INFO, "   SizeOfMemorySpace = 0x%lx\n", Hob.Cpu->SizeOfMemorySpace));
+-  DEBUG ((DEBUG_INFO, "   SizeOfIoSpace     = 0x%lx\n", Hob.Cpu->SizeOfIoSpace));
++  DEBUG ((DEBUG_INFO, "   SizeOfMemorySpace = 0x%x\n", Hob.Cpu->SizeOfMemorySpace));
++  DEBUG ((DEBUG_INFO, "   SizeOfIoSpace     = 0x%x\n", Hob.Cpu->SizeOfIoSpace));
+   return EFI_SUCCESS;
+ }
+ 

@@ -591,10 +591,10 @@ index 000000000..433cab561
 +[Depex]
 +  gEdkiiVariablePolicyProtocolGuid AND gEfiVariableWriteArchProtocolGuid
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index b4f0dd057..7177c3f6a 100644
+index 9fdf448c9..4c395bc19 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
-@@ -496,6 +496,7 @@
+@@ -493,6 +493,7 @@
    VarCheckLib|MdeModulePkg/Library/VarCheckLib/VarCheckLib.inf
    VariablePolicyLib|MdeModulePkg/Library/VariablePolicyLib/VariablePolicyLib.inf
    VariablePolicyHelperLib|MdeModulePkg/Library/VariablePolicyHelperLib/VariablePolicyHelperLib.inf
@@ -602,23 +602,23 @@ index b4f0dd057..7177c3f6a 100644
    VariableFlashInfoLib|MdeModulePkg/Library/BaseVariableFlashInfoLib/BaseVariableFlashInfoLib.inf
    CcExitLib|UefiCpuPkg/Library/CcExitLibNull/CcExitLibNull.inf
    AmdSvsmLib|UefiCpuPkg/Library/AmdSvsmLibNull/AmdSvsmLibNull.inf
-@@ -1358,6 +1359,7 @@
+@@ -1359,6 +1360,7 @@
  !endif
  !if $(VARIABLE_SUPPORT) == "EMU" || $(VARIABLE_SUPPORT) == "SMMSTORE" || $(VARIABLE_SUPPORT) == "SPI"
    UefiPayloadPkg/UserAuthPkg/UserAuthenticationDxe/UserAuthenticationDxe.inf
 +  UefiPayloadPkg/PlatformHstiDxe/PlatformHstiDxe.inf
  !if $(BOOTSPLASH_IMAGE)
    UefiPayloadPkg/BootSplashConfigDxe/BootSplashConfigDxe.inf
- !endif
+   UefiPayloadPkg/CbfsPayloadAssetsDxe/CbfsPayloadAssetsDxe.inf {
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index debf4e934..b006dcf32 100644
+index f4abcb5b5..96da0c179 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
-@@ -349,6 +349,7 @@ INF MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
+@@ -350,6 +350,7 @@ INF MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
  INF MdeModulePkg/Universal/SetupBrowserDxe/SetupBrowserDxe.inf
  !if $(VARIABLE_SUPPORT) == "EMU" || $(VARIABLE_SUPPORT) == "SMMSTORE" || $(VARIABLE_SUPPORT) == "SPI"
  INF UefiPayloadPkg/UserAuthPkg/UserAuthenticationDxe/UserAuthenticationDxe.inf
 +INF UefiPayloadPkg/PlatformHstiDxe/PlatformHstiDxe.inf
  !if $(BOOTSPLASH_IMAGE)
  INF UefiPayloadPkg/BootSplashConfigDxe/BootSplashConfigDxe.inf
- !endif
+ INF UefiPayloadPkg/CbfsPayloadAssetsDxe/CbfsPayloadAssetsDxe.inf
