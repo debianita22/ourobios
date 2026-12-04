@@ -2,8 +2,11 @@
 
 What to run on the two machines for v1.8.0: the reclaim of the variable
 store with fewer erases (patch 0314, `edk2/0067`), the locks armed
-before code that is not the firmware's (`edk2/0068`) and, on the W541,
-the DRAM voltage from the devicetree (patch 0315). The IDs are those of
+before code that is not the firmware's (`edk2/0068`), the payload from
+MrChromebox's `7b08bcafb3e4` (17 commits after `6c14abf865e0`: the ECAM
+reservation, the PCI apertures, the boot options of the volume, the ext4
+driver) and, on the W541, the DRAM voltage from the devicetree (patch
+0315). The IDs are those of
 [docs/testing.md](testing.md); what each change is, in
 [CHANGELOG.md](../CHANGELOG.md).
 
@@ -66,6 +69,7 @@ word. The ones that matter most:
 | 2 | LOCK-12 on v1.7.0 | agent | the four numbers of the probe: the first must be `800000000000000e` |
 | 3 | the capsule of the candidate, a reboot | agent | UPD-01; on the W541 `sudo cbmem -1` of that boot (it trains: MEM-25) |
 | 4 | `hw-report.py`, FLASH-01, FLASH-06, LOCK-01; `ls /sys/firmware/efi/efivars/ \| grep OptionLockEarly` | agent | the report; no `OptionLockEarly` variable (LOCK-12, the boot as the machine is). One that is there with no `Driver####` and no `SysPrep####` option is a finding: stop and report |
+| 4b | the payload of `7b08bcafb3e4`: CONF-07 and PCI-09 of the report, `efibootmgr -v`, BOOT-01 | agent | the ECAM window still reserved (CONF-07 PASS, `fwts mcfg` at step 10); PCI-09 PASS with the apertures of the report (on the M920x the SPI controller's BAR inside the one above the window, where v1.7.0 left it out); every entry of `efibootmgr -v` of step 1 there once, iPXE and CSMWrap (with Secure Boot off) once each, none added twice after the update; the boot time next to that of v1.7.0 (the battery driver probes less) |
 | 5 | MEM-25 (W541) | agent | *DRAM voltage: 1350 mV (devicetree)*, one training, then none; `ddr-report.py --compare` with the dump of v1.7.0 |
 | 6 | LOCK-11 on the candidate, four reclaims, then the write that fails | agent | the times, next to those of step 1; `storeinfo.py`: one more slot used by each reclaim, the note of the limit the last of the notes; the options of the copy at the end those of the start (LOCK-06) |
 | 7 | a reboot, LOCK-09 and LOCK-03 | agent | the payload reclaims at boot, the writes work, no record left to finish in `cbmem -1` |
@@ -75,6 +79,7 @@ word. The ones that matter most:
 | 11 | LOCK-13, LOCK-10 | owner | the setup's question, the restart into the setup, a change that holds |
 | 12 | macOS (W541): boot, `nvram` write kept after a restart, sleep and wake three times, dark wake, the dGPU off | owner | as for v1.7.0 |
 | 13 | Windows: boot, *Device security*, *Advanced startup* into the setup | owner | optional |
+| 14 | the splash at boot and the key prompt; with *Auto Boot Time-out* 0 no prompt; a loader on an ext4 partition started with *Boot From File* | owner | the splash of the board as before; ext4 read by EfiFs's ext2 driver, which replaced rEFInd's |
 
 Steps 1 and 2 on v1.7.0 are the measure before; without them the
 numbers of steps 6 and 8 have nothing to stand against.
