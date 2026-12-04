@@ -1214,7 +1214,7 @@ cmd_toolchain_key() {
 		&& find buildgcc Makefile sum patches -type f -print0 | LC_ALL=C sort -z \
 		| xargs -0 sha256sum | sha256sum | cut -c1-16)"
 	# shellcheck disable=SC1091
-	os="$(. /etc/os-release && echo "${ID}${VERSION_ID}")"
+	os="$(. /etc/os-release && echo "${ID}${VERSION_ID:-}")"
 	echo "crossgcc-i386-ada-${os}-${h}"
 }
 
