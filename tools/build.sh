@@ -998,10 +998,23 @@ prepare_edk2() {
 	fi
 }
 
+# BaseTools compilati da un altro commit dell'albero EDK2 $1 (era al commit
+# $2, ora e' a $3): i file ignorati di BaseTools, gli strumenti in C e le
+# loro dipendenze (.d), che nominano header che il commit nuovo puo' non
+# avere, e make si ferma ("No rule to make target": tornando da
+# edk2-stable202611 a edk2-stable202608, Acpi67.h). Via quando il commit
+# cambia; il Makefile del payload li ricompila
+edk2_basetools_clean() {
+	if [ -n "$2" ] && [ "$2" != "$3" ]; then
+		git -C "$1" clean -q -fdX -- BaseTools
+		echo "  BaseTools compilati a ${2:0:12} tolti (ora ${3:0:12})"
+	fi
+}
+
 # L'EDK2 di MrChromebox al commit $1 con patches/edk2 e LvglPkg con
 # patches/lvglpkg (sotto)
 prepare_edk2_mrchromebox() {
-	local rev="$1" p n lvgl others
+	local rev="$1" p n lvgl others old
 	# la sua cartella, anche quando EDK2_DIR e' l'albero di TianoCore del
 	# package (edk2-parity)
 	local EDK2_DIR="${TREE}/${EDK2_SUBDIR}"
@@ -1018,9 +1031,11 @@ prepare_edk2_mrchromebox() {
 		|| die "EDK2: ${rev:0:12} non c'e' ne' in ${EDK2_REPO} ne' in ${EDK2_MIRROR}"
 	# Di nuovo al commit pinnato: via le patch di un giro precedente, i file
 	# nuovi che avevano creato e il Logo.bmp che riscrive la build. Restano i
-	# file ignorati (BaseTools compilati).
+	# file ignorati (BaseTools compilati), se il commit e' quello di prima
+	old="$(git -C "${EDK2_DIR}" rev-parse -q --verify 'HEAD^{commit}' 2> /dev/null || true)"
 	git -C "${EDK2_DIR}" checkout -q --force --detach "${rev}" || die "EDK2: ${rev} non c'e' in ${EDK2_REPO}"
 	git -C "${EDK2_DIR}" clean -q -fd
+	edk2_basetools_clean "${EDK2_DIR}" "${old}" "${rev}"
 	# Solo i submodule della lista sono attivi: via i submodule.<nome>.active
 	# che un init di tutti (prima di rc19) aveva scritto uno per uno, perche'
 	# vincono sul pathspec di submodule.active
@@ -2265,7 +2280,7 @@ cmd_edk2_unit_test() {
 # L'EDK2 di TianoCore al commit di EDK2_UPSTREAM_TAG, con i suoi soli
 # submodule della lista e nessuna patch (la prima fase: com'e')
 prepare_edk2_upstream() {
-	local d="${TREE}/${EDK2_UPSTREAM_SUBDIR}" p got
+	local d="${TREE}/${EDK2_UPSTREAM_SUBDIR}" p got old
 	say "EDK2 di TianoCore ${EDK2_UPSTREAM_TAG} (${EDK2_UPSTREAM_COMMIT:0:12})"
 	if [ ! -d "${d}/.git" ]; then
 		rm -rf "${d}"
@@ -2278,8 +2293,10 @@ prepare_edk2_upstream() {
 	got="$(git -C "${d}" rev-parse "${EDK2_UPSTREAM_TAG}^{commit}")"
 	[ "${got}" = "${EDK2_UPSTREAM_COMMIT}" ] \
 		|| die "EDK2 di TianoCore: ${EDK2_UPSTREAM_TAG} e' ${got:0:12}, non ${EDK2_UPSTREAM_COMMIT:0:12} (EDK2_UPSTREAM_COMMIT)"
+	old="$(git -C "${d}" rev-parse -q --verify 'HEAD^{commit}' 2> /dev/null || true)"
 	git -C "${d}" checkout -q --force --detach "${EDK2_UPSTREAM_COMMIT}"
 	git -C "${d}" clean -q -fd
+	edk2_basetools_clean "${d}" "${old}" "${EDK2_UPSTREAM_COMMIT}"
 	git -C "${d}" config --unset-all submodule.active 2>/dev/null || true
 	for p in $(git -C "${d}" config --name-only --get-regexp '^submodule\..*\.active$' 2>/dev/null); do
 		git -C "${d}" config --unset-all "${p}"
