@@ -786,7 +786,12 @@ def main():
     for c in (base, head):
         git(mrc, "cat-file", "-e", c + "^{commit}")
     if git(mrc, "merge-base", base, head).strip() != base:
-        raise Error("%s non e' un antenato di %s" % (base[:12], head[:12]))
+        # la serie e il package si fanno dai commit di MrChromebox dopo il tag:
+        # il tag di TianoCore e' quello da cui parte il suo ramo, e si sposta
+        # con EDK2_MRCHROMEBOX_COMMIT (docs/edk2-migration.md, edk2-stable202611)
+        raise Error("EDK2_UPSTREAM_COMMIT %s non e' un antenato di %s: il tag di TianoCore deve essere "
+                    "quello da cui parte il ramo di MrChromebox, e si sposta con EDK2_MRCHROMEBOX_COMMIT"
+                    % (base[:12], head[:12]))
     tmp = tempfile.mkdtemp(prefix="edk2-import-")
     try:
         # R: il commit dei defconfig con patches/edk2
