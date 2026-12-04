@@ -167,8 +167,8 @@ O="$(cd "$(dirname "$0")/.." && pwd)"
 # coreboot: il commit pinnato e il suo git describe (l'albero di lavoro e' un
 # clone di quel commit solo, senza tag: la versione nelle ROM la diamo noi)
 COREBOOT_REPO="https://github.com/coreboot/coreboot.git"
-COREBOOT_COMMIT="524189e299509aaffa60395db64e61879228acf5"
-COREBOOT_DESCRIBE="26.09-607-g524189e299"
+COREBOOT_COMMIT="ee892cca5a8acab600d1454bc8c1ee770276fad7"
+COREBOOT_DESCRIBE="26.09-959-gee892cca5a8a"
 
 # I submodule che servono a questa board, "nome percorso URL": gli URL di
 # .gitmodules sono review.coreboot.org, qui i mirror su GitHub. Gli altri non
@@ -291,7 +291,7 @@ UI_FONT_OUT="UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenFont.c"
 # commit, non la data, e SeaBIOS non ci mette ora e host perche' l'albero
 # e' pulito.
 IPXE_REPO="https://github.com/ipxe/ipxe.git"
-IPXE_COMMIT="7c39c04a537ce29dccc6f2bae9749d1d371429c1"
+IPXE_COMMIT="21f9cda4d5fdaa3ccb211bdc1e19ecad391fd6af"
 IPXE_SUBDIR="payloads/external/iPXE/ipxe"
 CSMWRAP_REPO="https://github.com/CSMWrap/CSMWrap.git"
 CSMWRAP_COMMIT="008f141f419db566f6f4ee23bfe394f6a4e638d7"

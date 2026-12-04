@@ -18,7 +18,6 @@
 0018-sb-intel-lynxpoint-Fix-xHCI-MaxPorts-field-programmi.patch
 0019-sb-intel-lynxpoint-Fix-OC-mapping-of-USB2-ports-8-to.patch
 0020-cpu-intel-haswell-Lock-AES-NI-enablement.patch
-0021-ec-lenovo-h8-Give-BAT1-a-unique-_UID.patch
 0022-nb-intel-haswell-Set-Mini-HD-BCLK-dividers-from-CDCL.patch
 0023-payloads-edk2-Only-select-the-serial-console-with-a-.patch
 0024-device-Kconfig-Allow-a-dGPU-VBIOS-without-an-iGPU-VB.patch
@@ -47,9 +46,8 @@
 0047-mb-lenovo-haswell-Report-machine-type-and-serial-as-.patch
 0048-security-memory-Keep-the-coalesced-update-capsules.patch
 0049-payloads-external-edk2-Pass-the-capsule-on-disk-conn.patch
-0050-drivers-smmstore-Let-the-payload-end-the-full-flash-.patch
 0051-payloads-external-edk2-Write-the-capsule-certificate.patch
-0052-drivers-smmstore-Decide-the-full-flash-access-on-S3-.patch
+0052-drivers-smmstore-Take-a-command-before-the-full-flas.patch
 0053-mb-lenovo-haswell-Add-an-option-for-a-minimal-RO-reg.patch
 0054-drivers-smmstore-Let-the-payload-mark-the-booted-vbo.patch
 0055-security-lockdown-Add-an-option-to-turn-the-boot-med.patch
@@ -109,7 +107,6 @@
 0113-ec-lenovo-h8-Sleep-on-lid-close-under-macOS-on-AC-wh.patch
 0114-ec-lenovo-h8-Read-no-EC-RAM-in-the-lid-_LID-before-_.patch
 0115-mb-lenovo-haswell-Power-the-NVIDIA-GPU-off-under-mac.patch
-0116-drivers-efi-capsules-No-full-flash-access-on-S3-resu.patch
 0117-sb-intel-lynxpoint-Clear-no-PM1-or-GPE0-status-from-.patch
 0118-nb-intel-haswell-Wait-for-the-HPD-of-the-panel-not-t.patch
 0119-nb-intel-haswell-Read-the-aperture-size-option-once-.patch

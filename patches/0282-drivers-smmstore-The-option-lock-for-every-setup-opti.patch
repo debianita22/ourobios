@@ -51,7 +51,7 @@ options, without it), efivars-test with efi_test_walk_guid.
 Change-Id: Id569d967472c54bd93f0cd6b40ddcd124bba2d98
 ---
  src/cpu/x86/Kconfig                   |   4 +-
- src/drivers/efi/efivars.c             |  56 +++
+ src/drivers/efi/efivars.c             |  57 +++
  src/drivers/efi/efivars.h             |  31 ++
  src/drivers/smmstore/Kconfig          |  15 +
  src/drivers/smmstore/options_lock.c   | 156 +++++++-
@@ -60,7 +60,7 @@ Change-Id: Id569d967472c54bd93f0cd6b40ddcd124bba2d98
  tests/drivers/Makefile.mk             |  28 ++
  tests/drivers/efivars.c               |  68 ++++
  tests/drivers/smmstore_options_lock.c | 539 ++++++++++++++++++++++++++
- 10 files changed, 907 insertions(+), 4 deletions(-)
+ 10 files changed, 908 insertions(+), 4 deletions(-)
  create mode 100644 tests/drivers/smmstore_options_lock.c
 
 diff --git a/src/cpu/x86/Kconfig b/src/cpu/x86/Kconfig
@@ -86,10 +86,10 @@ index 9fd6d64952b..e850b82ec96 100644
  config SMM_OPAL_S3_STATE_SMRAM
  	bool
 diff --git a/src/drivers/efi/efivars.c b/src/drivers/efi/efivars.c
-index af04c436ca8..93e000e920b 100644
+index fe8f5ce9d71..16303ed13b7 100644
 --- a/src/drivers/efi/efivars.c
 +++ b/src/drivers/efi/efivars.c
-@@ -817,6 +817,62 @@ enum cb_err efi_fv_get_options(const struct region_device *rdev, const EFI_GUID
+@@ -847,6 +847,63 @@ enum cb_err efi_fv_get_options(const struct region_device *rdev, const EFI_GUID
  	return ret;
  }
  
@@ -138,7 +138,8 @@ index af04c436ca8..93e000e920b 100644
 +		return ret;
 +
 +	/* The walker never stops: a walk to the end returns "not found" */
-+	ret = walk_variables(&store_rdev, auth_format, walk_guid, &args, &full);
++	ret = walk_variables(&store_rdev, auth_format, walk_guid, &args, &full,
++			     CHECK_UNUSED_ALL);
 +	if (ret != CB_EFI_OPTION_NOT_FOUND)
 +		return ret == CB_SUCCESS ? CB_ERR : ret;
 +
@@ -523,10 +524,10 @@ index d77f43c57fe..344baddce53 100644
 +	CONFIG_BOOTMEDIA_SMM_BWP_RUNTIME_OPTION=0 \
 +	CONFIG_SMM_OPTION_LOCK_STATE_SMRAM=1
 diff --git a/tests/drivers/efivars.c b/tests/drivers/efivars.c
-index 118fbd6722f..fd5abd41814 100644
+index c33f25b4ac1..3dccb957451 100644
 --- a/tests/drivers/efivars.c
 +++ b/tests/drivers/efivars.c
-@@ -759,6 +759,73 @@ static void efi_test_store_end(void **state)
+@@ -785,6 +785,73 @@ static void efi_test_store_end(void **state)
  	assert_int_not_equal(efi_fv_store_end(&flash_rdev_rw, &end), CB_SUCCESS);
  }
  
@@ -600,7 +601,7 @@ index 118fbd6722f..fd5abd41814 100644
  /* One walk for several variables finds each as efi_fv_get_option() would alone */
  static void efi_test_get_options(void **state)
  {
-@@ -1016,6 +1083,7 @@ int main(void)
+@@ -1043,6 +1110,7 @@ int main(void)
  		cmocka_unit_test(efi_test_propagate_data_read_error),
  		cmocka_unit_test(efi_test_exact_fit_write),
  		cmocka_unit_test(efi_test_store_end),

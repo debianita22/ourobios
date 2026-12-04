@@ -55,10 +55,10 @@ index 17f0bd84..411e46d9 100644
  	/* No parameters: coreboot sends it too, on S3 resume */
  	if (command == SMMSTORE_CMD_VBOOT_LOCK) {
 diff --git a/src/include/smmstore.h b/src/include/smmstore.h
-index 20391dfd..d3a19176 100644
+index e7b19826..042dffab 100644
 --- a/src/include/smmstore.h
 +++ b/src/include/smmstore.h
-@@ -224,5 +224,6 @@ void lb_smmstorev2(struct lb_header *header);
+@@ -223,5 +223,6 @@ void lb_smmstorev2(struct lb_header *header);
   * payload, before the command itself can fail (weak)
   */
  void smmstore_firmware_confirmed(void);

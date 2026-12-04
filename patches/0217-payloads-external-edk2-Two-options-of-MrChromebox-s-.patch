@@ -30,10 +30,10 @@ ouroBIOS: EDK2_USE_LVGL_RENDERER=y as with EDK2_REPO_MRCHROMEBOX, and
  1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/payloads/external/edk2/Kconfig b/payloads/external/edk2/Kconfig
-index ebcac77850..a2ac9f5cb7 100644
+index 5bb35ac95f..f5f1b981c3 100644
 --- a/payloads/external/edk2/Kconfig
 +++ b/payloads/external/edk2/Kconfig
-@@ -300,7 +300,7 @@ config EDK2_SECURE_BOOT_SUPPORT
+@@ -318,7 +318,7 @@ config EDK2_SECURE_BOOT_SUPPORT
  
  config EDK2_SECURE_BOOT_DEFAULT_ENABLE
  	bool "Enable UEFI Secure Boot by default"
@@ -42,7 +42,7 @@ index ebcac77850..a2ac9f5cb7 100644
  	help
  	  After EnrollDefaultKeys provisions the default PK/KEK/db/dbx on
  	  first boot, leave Secure Boot enabled instead of forcing it off.
-@@ -308,7 +308,7 @@ config EDK2_SECURE_BOOT_DEFAULT_ENABLE
+@@ -326,7 +326,7 @@ config EDK2_SECURE_BOOT_DEFAULT_ENABLE
  config EDK2_USE_LVGL_RENDERER
  	bool "Use the LVGL graphical setup renderer"
  	default y if !EDK2_SERIAL_SUPPORT

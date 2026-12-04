@@ -52,7 +52,7 @@ index a1d0259945..4d5271ff8c 100644
  	.opt_name	= "vtd",
  	.ui_name	= "Intel VT-d",
 diff --git a/src/northbridge/intel/haswell/gma.c b/src/northbridge/intel/haswell/gma.c
-index b5eb9ce775..609c3b9bd3 100644
+index c84fda0745..3b2c11f5a1 100644
 --- a/src/northbridge/intel/haswell/gma.c
 +++ b/src/northbridge/intel/haswell/gma.c
 @@ -1,5 +1,6 @@
@@ -91,7 +91,7 @@ index b5eb9ce775..609c3b9bd3 100644
  		} else {
  			printk(BIOS_SPEW, "NATIVE graphics, run native enable\n");
  			gma_gfxinit(&lightup_ok);
-@@ -667,7 +679,7 @@ static void gma_func0_init(struct device *dev)
+@@ -673,7 +685,7 @@ static void gma_func0_init(struct device *dev)
  		}
  	}
  

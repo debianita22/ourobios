@@ -74,12 +74,12 @@ index ec1e0ce0ce..bdcfec42ba 100644
 +
  end GMA.GFX_Init;
 diff --git a/src/drivers/intel/gma/hires_fb/gma-gfx_init.adb b/src/drivers/intel/gma/hires_fb/gma-gfx_init.adb
-index 7d2130dab9..138fa2810b 100644
+index 25897e5d32..21f4ce10cc 100644
 --- a/src/drivers/intel/gma/hires_fb/gma-gfx_init.adb
 +++ b/src/drivers/intel/gma/hires_fb/gma-gfx_init.adb
-@@ -62,8 +62,16 @@ is
- 
-       fb : Framebuffer_Type;
+@@ -53,8 +53,16 @@ is
+       use type pos32;
+       use type word32;
  
 -      min_h : pos32 := Config.LINEAR_FRAMEBUFFER_MAX_WIDTH;
 -      min_v : pos32 := Config.LINEAR_FRAMEBUFFER_MAX_HEIGHT;
@@ -93,9 +93,9 @@ index 7d2130dab9..138fa2810b 100644
 +      min_v : pos32 :=
 +        (if max_v in 1 .. 16#7fff_ffff# then pos32 (max_v)
 +         else Config.LINEAR_FRAMEBUFFER_MAX_HEIGHT);
- 
-       fbinfo : Interfaces.C.int;
- 
+    begin
+       for i in Pipe_Index loop
+          if configs (i).Port /= Disabled then
 diff --git a/src/drivers/intel/gma/libgfxinit.h b/src/drivers/intel/gma/libgfxinit.h
 index 24079c31ff..94ba27cf5e 100644
 --- a/src/drivers/intel/gma/libgfxinit.h

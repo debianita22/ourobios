@@ -23,10 +23,10 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  3 files changed, 11 insertions(+), 1 deletion(-)
 
 diff --git a/payloads/external/Makefile.mk b/payloads/external/Makefile.mk
-index 24c54b08ef..6f4e8e650d 100644
+index 80324c4826..3fb29d2007 100644
 --- a/payloads/external/Makefile.mk
 +++ b/payloads/external/Makefile.mk
-@@ -416,6 +416,7 @@ payloads/external/iPXE/ipxe/ipxe.rom ipxe: $(DOTCONFIG) $(IPXE_CONFIG_SCRIPT)
+@@ -441,6 +441,7 @@ payloads/external/iPXE/ipxe/ipxe.rom ipxe: $(DOTCONFIG) $(IPXE_CONFIG_SCRIPT)
  	CONFIG_IPXE_TRUST_CMD=$(CONFIG_IPXE_TRUST_CMD) \
  	CFLAGS_x86_64="$(CFLAGS_x86_64)" \
  	CONFIG_IPXE_BUILD_EFI=$(CONFIG_EDK2_ENABLE_IPXE) \
@@ -35,7 +35,7 @@ index 24c54b08ef..6f4e8e650d 100644
  # LinuxBoot
  LINUXBOOT_CROSS_COMPILE_ARCH-$(CONFIG_LINUXBOOT_X86)        = x86_32
 diff --git a/payloads/external/iPXE/Kconfig b/payloads/external/iPXE/Kconfig
-index 31686c8916..cd90e0d930 100644
+index 265fbbabb7..2c5974a4f9 100644
 --- a/payloads/external/iPXE/Kconfig
 +++ b/payloads/external/iPXE/Kconfig
 @@ -127,6 +127,15 @@ config IPXE_BUILD_EFI
@@ -55,7 +55,7 @@ index 31686c8916..cd90e0d930 100644
  
  endmenu
 diff --git a/payloads/external/iPXE/Makefile b/payloads/external/iPXE/Makefile
-index a9fb43f846..4844ab03b9 100644
+index e28098ed3a..8534fbb152 100644
 --- a/payloads/external/iPXE/Makefile
 +++ b/payloads/external/iPXE/Makefile
 @@ -12,7 +12,7 @@ project_dir=ipxe

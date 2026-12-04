@@ -29,7 +29,7 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/payloads/external/edk2/Kconfig b/payloads/external/edk2/Kconfig
-index ccfe9c0e98..860627a5fa 100644
+index 4818be79e8..ead3b727ed 100644
 --- a/payloads/external/edk2/Kconfig
 +++ b/payloads/external/edk2/Kconfig
 @@ -123,7 +123,7 @@ choice
@@ -41,7 +41,7 @@ index ccfe9c0e98..860627a5fa 100644
  	help
  	  Generate a debug build. Select this if you want to enable serial debugging output.
  
-@@ -261,6 +261,7 @@ config EDK2_SERIAL_SUPPORT
+@@ -279,6 +279,7 @@ config EDK2_SERIAL_SUPPORT
  	bool "Enable serial console"
  	default y if EDK2_DEBUG
  	default n

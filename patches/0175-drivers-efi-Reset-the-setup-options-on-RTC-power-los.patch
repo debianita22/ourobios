@@ -75,7 +75,7 @@ flashrom write.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  src/drivers/efi/Kconfig                      |  31 +++
- src/drivers/efi/efivars.c                    | 194 +++++++++++++++++
+ src/drivers/efi/efivars.c                    | 196 +++++++++++++++++
  src/drivers/efi/efivars.h                    |  15 ++
  src/drivers/efi/option.c                     |  35 +++
  src/drivers/efi/option.h                     |   7 +
@@ -83,7 +83,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  src/soc/intel/cannonlake/pmc.c               |  27 +++
  src/soc/intel/cannonlake/romstage/romstage.c |  16 ++
  tests/drivers/efivars.c                      | 211 ++++++++++++++++++-
- 9 files changed, 537 insertions(+), 1 deletion(-)
+ 9 files changed, 539 insertions(+), 1 deletion(-)
 
 diff --git a/src/drivers/efi/Kconfig b/src/drivers/efi/Kconfig
 index 22fee4fb56..a449e06aca 100644
@@ -128,10 +128,10 @@ index 22fee4fb56..a449e06aca 100644
  	bool "Expose firmware version in a EFI-friendly form"
  	select UDK_2017_BINDING if !PLATFORM_USES_FSP2_0 && !PLATFORM_USES_FSP1_1
 diff --git a/src/drivers/efi/efivars.c b/src/drivers/efi/efivars.c
-index 31cc58256c..e72ba8c2f4 100644
+index 98a70d1985..9c7b425327 100644
 --- a/src/drivers/efi/efivars.c
 +++ b/src/drivers/efi/efivars.c
-@@ -958,3 +958,197 @@ enum cb_err efi_fv_set_option(const struct region_device *rdev,
+@@ -988,3 +988,199 @@ enum cb_err efi_fv_set_option(const struct region_device *rdev,
  
  	return CB_SUCCESS;
  }
@@ -303,14 +303,15 @@ index 31cc58256c..e72ba8c2f4 100644
 +	ret = efi_fv_init(&store_rdev, &auth_format);
 +	if (ret != CB_SUCCESS) {
 +		/* Not formatted yet, e.g. after a full flash: there is nothing to delete */
-+		if (region_is_erased(rdev, &erased) == CB_SUCCESS && erased)
++		if (region_is_erased(rdev, region_device_sz(rdev), &erased) == CB_SUCCESS &&
++		    erased)
 +			return CB_SUCCESS;
 +		return ret;
 +	}
 +
 +	/* The whole store first: nothing is written to a malformed one */
 +	walk_rdev = store_rdev;
-+	ret = walk_variables(&walk_rdev, auth_format, noop, NULL, NULL);
++	ret = walk_variables(&walk_rdev, auth_format, noop, NULL, NULL, CHECK_UNUSED_ALL);
 +	if (ret != CB_EFI_OPTION_NOT_FOUND)
 +		return ret;
 +
@@ -324,7 +325,8 @@ index 31cc58256c..e72ba8c2f4 100644
 +
 +	/* walk_variables() moved walk_rdev to the end: start again */
 +	walk_rdev = store_rdev;
-+	ret = walk_variables(&walk_rdev, auth_format, delete_by_guid, &args, NULL);
++	ret = walk_variables(&walk_rdev, auth_format, delete_by_guid, &args, NULL,
++			     CHECK_UNUSED_ALL);
 +	*deleted = args.deleted;
 +
 +	return ret == CB_EFI_OPTION_NOT_FOUND ? CB_SUCCESS : ret;
@@ -540,10 +542,10 @@ index b3777b686f..b88d83507b 100644
  	pmc_set_disb();
  	if (!s3wake) {
 diff --git a/tests/drivers/efivars.c b/tests/drivers/efivars.c
-index fac57ea460..682055b641 100644
+index b18fd55fc0..920fc3fb27 100644
 --- a/tests/drivers/efivars.c
 +++ b/tests/drivers/efivars.c
-@@ -707,6 +707,210 @@ static void efi_test_exact_fit_write(void **state)
+@@ -733,6 +733,210 @@ static void efi_test_exact_fit_write(void **state)
  		"new", &value, sizeof(value)), CB_EFI_STORE_FULL);
  }
  
@@ -754,7 +756,7 @@ index fac57ea460..682055b641 100644
  int main(void)
  {
  	const struct CMUnitTest tests[] = {
-@@ -734,7 +938,12 @@ int main(void)
+@@ -761,7 +965,12 @@ int main(void)
  		cmocka_unit_test(efi_test_propagate_name_read_error),
  		cmocka_unit_test(efi_test_propagate_print_name_read_error),
  		cmocka_unit_test(efi_test_propagate_data_read_error),
