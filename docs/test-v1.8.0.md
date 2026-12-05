@@ -5,7 +5,8 @@ store with fewer erases (patch 0314, `edk2/0067`), the locks armed
 before code that is not the firmware's (`edk2/0068`), the payload from
 MrChromebox's `7b08bcafb3e4` (17 commits after `6c14abf865e0`: the ECAM
 reservation, the PCI apertures, the boot options of the volume, the ext4
-driver) and, on the W541, the DRAM voltage from the devicetree (patch
+driver), on the M920x two messages that were wrong (patches 0317 and
+0318) and, on the W541, the DRAM voltage from the devicetree (patch
 0315). The IDs are those of
 [docs/testing.md](testing.md); what each change is, in
 [CHANGELOG.md](../CHANGELOG.md).
@@ -70,6 +71,7 @@ word. The ones that matter most:
 | 3 | the capsule of the candidate, a reboot | agent | UPD-01; on the W541 `sudo cbmem -1` of that boot (it trains: MEM-25) |
 | 4 | `hw-report.py`, FLASH-01, FLASH-06, LOCK-01; `ls /sys/firmware/efi/efivars/ \| grep OptionLockEarly` | agent | the report; no `OptionLockEarly` variable (LOCK-12, the boot as the machine is). One that is there with no `Driver####` and no `SysPrep####` option is a finding: stop and report |
 | 4b | the payload of `7b08bcafb3e4`: CONF-07 and PCI-09 of the report, `efibootmgr -v`, BOOT-01 | agent | the ECAM window still reserved (CONF-07 PASS, `fwts mcfg` at step 10); PCI-09 PASS with the apertures of the report (on the M920x the SPI controller's BAR inside the one above the window, where v1.7.0 left it out); every entry of `efibootmgr -v` of step 1 there once, iPXE and CSMWrap (with Secure Boot off) once each, none added twice after the update; the boot time next to that of v1.7.0 (the battery driver probes less) |
+| 4c | the two messages of patches 0317 and 0318 (M920x): BOOT-03 of the report, `sudo cbmem -1 \| grep -E 'd_state\|PPI:'`, `cat /sys/class/tpm/tpm0/ppi/response` | agent | after the boot of step 3 and after a power-on, with the ME running: no *Unknown min d_state for PCI: 00:16.4*; the response `0 0: Success` (or a real operation, if the OS asked for one), not the DRAM's content seen with rc15 (`3981912934 0: Success`). The `PPI:` lines print the area before the check, so after a power-on they can still show random values. On an S3 resume the ramstage writes no ACPI tables: read them after a boot |
 | 5 | MEM-25 (W541) | agent | *DRAM voltage: 1350 mV (devicetree)*, one training, then none; `ddr-report.py --compare` with the dump of v1.7.0 |
 | 6 | LOCK-11 on the candidate, four reclaims, then the write that fails | agent | the times, next to those of step 1; `storeinfo.py`: one more slot used by each reclaim, the note of the limit the last of the notes; the options of the copy at the end those of the start (LOCK-06) |
 | 7 | a reboot, LOCK-09 and LOCK-03 | agent | the payload reclaims at boot, the writes work, no record left to finish in `cbmem -1` |

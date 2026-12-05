@@ -157,6 +157,20 @@ only with the coreboot pin (its entry, *coreboot 26.09-959*).
   and the FSP-M settings of the M920x did not change (no training
   again for the pin), and the new FSP and microcode carry nothing for
   Coffee Lake or Haswell.
+- **Two messages of the M920x that were wrong** (patches 0317 and
+  0318), from the diagnosis of v1.7.0-rc15 on the owner's M920x
+  (i7, ME running): coreboot's log had *Unknown min d_state for PCI:
+  00:16.4* twice at every boot. The board's devicetree enables HECI3,
+  which the table of the minimum D-states of Cannon Lake did not list
+  (on the i3 test machine, with the ME soft disabled, the function is
+  hidden). It is now listed without a constraint, as it has no node in
+  the ASL: the `_DSM` of PEPD does not change. The TPM's physical
+  presence interface gave the OS, after a power cycle, a *last
+  operation* and its result that were whatever the DRAM held
+  (`/sys/class/tpm/tpm0/ppi/response` read `3981912934 0: Success`);
+  the last operation is now checked as the pending request was, and
+  cleared when it is not an operation of the TPM. Neither changes what
+  the machine does; both ran only as builds, not on a machine yet.
 - **LVGL at the head of `release/v9.6`** (`LVGL_COMMIT` of
   `tools/build.sh`, `patches/lvglpkg/0022`): the setup's LVGL moves from
   `v9.6.0-23-gbb1ff0af416c` to `v9.6.0-47-g776f4c4983ae`, 24 commits of
