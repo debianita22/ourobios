@@ -46,7 +46,10 @@ while read -r p; do
 	f="${O}/patches/${p}"
 	[ "$(sed -n 's/^From: //p' "${f}" | head -1)" = "${AUTHOR}" ] || continue
 	own=$((own + 1))
-	(cd "${T}" && perl util/lint/checkpatch.pl --terse --show-types "${f}") > "${tmp}" 2>&1
+	# LC_ALL=C: checkpatch.pl riconosce dal testo inglese di git un commit che
+	# l'albero (clonato con --depth 1) non ha; con git in un'altra lingua ogni
+	# "commit <sha>" del messaggio diventava un ERROR GIT_COMMIT_ID
+	(cd "${T}" && LC_ALL=C perl util/lint/checkpatch.pl --terse --show-types "${f}") > "${tmp}" 2>&1
 	while IFS= read -r line; do
 		# <file>:<riga>: <ERROR|WARNING|CHECK>:<TIPO>: <messaggio>
 		[[ "${line}" =~ :([0-9]+):\ (ERROR|WARNING|CHECK):([A-Z0-9_]+):\ (.*)$ ]] || continue
