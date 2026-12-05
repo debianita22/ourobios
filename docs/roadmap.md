@@ -1082,8 +1082,9 @@ The M920x has *TCC activation offset* from v1.4.0 (patch 0177).
   `ab41b069`; `68c85994` revokes the full flash access of the SMMSTORE
   handler on S3 resume and lets a zero argument end it, so 0050 and 0116
   leave the series and 0052 keeps only its rule that another command
-  before the decision decides against it. 0105 moved into libgfxinit's
-  new `Setup_Framebuffer` (`bd5c2139`), 0175, 0273 and 0282 pass the new
+  before the decision decides against it. 0105 moved into the new
+  `Setup_Framebuffer` of coreboot's libgfxinit glue (`drivers/intel/gma`,
+  `bd5c2139`), 0175, 0273 and 0282 pass the new
   argument of `walk_variables()` (`d34d28b2`), and 0316 keeps the IGD
   `_ROM` of `ebe7d19c` to boards with a VGA BIOS. The read-only
   interface checked by hand again (`rw-ok` lines), the NRI key sources

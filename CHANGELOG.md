@@ -123,7 +123,8 @@ only with the coreboot pin (its entry, *coreboot 26.09-959*).
   payload ending it) and 0116 (none on S3 resume) leave the series, and
   0052 keeps only its rule that another command before the firmware's
   decision decides against it. 0105 (the framebuffer limit at runtime)
-  moved into libgfxinit's new `Setup_Framebuffer` (`bd5c2139`, which sets
+  moved into the new `Setup_Framebuffer` of coreboot's libgfxinit glue
+  (`drivers/intel/gma`, `bd5c2139`, which sets
   the framebuffer up again when an output fails to come up); 0175, 0273
   and 0282 pass the new argument of `walk_variables()` (`d34d28b2`: a
   lookup checks only the header after the last record, not all the free
