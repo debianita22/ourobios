@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Domenico D'Arrigo <d.darrigo@outlook.it>
+Date: Sat, 5 Dec 2026 01:25:01 +0100
+Subject: [PATCH] drivers/tpm/ppi: Hand the OS no last operation that is not
+ one
+
+tpm_ppi_acpi_fill_ssdt() reuses the CBMEM area of the PPI handshake as
+it finds it, which is right after a warm reset or an S3 resume, when
+the payload may have run an operation that the OS asked for. After a
+power cycle the area holds whatever the DRAM held. The pending request
+is checked against the operations of the TPM family and cleared when it
+is not one of them, with its argument and the result, but the last
+operation (LCMD, lppr) is left as found, and _DSM function 5 hands it
+and the result to the OS. On a Lenovo ThinkCentre M920x (TPM 2.0) the
+log had:
+
+  PPI: Pending OS request: 0xedd72be6 (0xa7438ecf)
+  PPI: OS response: CMD 0xed572b66 = 0xa7438acf
+
+and Linux showed /sys/class/tpm/tpm0/ppi/response as
+"3981912934 0: Success", an operation that does not exist.
+
+Check the last operation against the same list, and clear it and its
+result when it is not in it. No operation (0) has no result either, so
+the result is cleared with it. A real last operation, which the payload
+leaves after it has run a request, is in the list and stays.
+
+TEST=Build of the Lenovo ThinkCentre M920x (TPM 2.0) and of the
+Lenovo ThinkPad W541 (TPM 1.2). Not yet booted on a board.
+
+Change-Id: I670fa048d66663a5c6b431496ebb0ae5b7d38613
+---
+ src/drivers/tpm/ppi.c | 16 +++++++++++++++-
+ 1 file changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/src/drivers/tpm/ppi.c b/src/drivers/tpm/ppi.c
+index e1837927..b8453ccb 100644
+--- a/src/drivers/tpm/ppi.c
++++ b/src/drivers/tpm/ppi.c
+@@ -607,7 +607,7 @@ void tpm_ppi_acpi_fill_ssdt(const struct device *dev)
+ 	ppib->ppip = 0;
+ 	ppib->fret = 0;
+ 
+-	bool found = false;
++	bool found = false, last_found = false;
+ 	/* Fill in defaults, the TPM command executor may overwrite this list */
+ 	memset(ppib->func, 0, sizeof(ppib->func));
+ 	if (family == TPM_1) {
+@@ -615,12 +615,16 @@ void tpm_ppi_acpi_fill_ssdt(const struct device *dev)
+ 			ppib->func[tpm1_funcs[i]] = 1;
+ 			if (ppib->pprq == tpm1_funcs[i])
+ 				found = true;
++			if (ppib->lppr == tpm1_funcs[i])
++				last_found = true;
+ 		}
+ 	} else {
+ 		for (size_t i = 0; i < ARRAY_SIZE(tpm2_funcs); i++) {
+ 			ppib->func[tpm2_funcs[i]] = 1;
+ 			if (ppib->pprq == tpm2_funcs[i])
+ 				found = true;
++			if (ppib->lppr == tpm2_funcs[i])
++				last_found = true;
+ 		}
+ 	}
+ 	if (!found) {
+@@ -629,6 +633,16 @@ void tpm_ppi_acpi_fill_ssdt(const struct device *dev)
+ 		ppib->pprm = 0;
+ 		ppib->pprp = 0;
+ 	}
++	/*
++	 * The last operation is handed to the OS (_DSM function 5) as found.
++	 * After a power cycle the area holds what the DRAM held: a value that
++	 * is no operation of this TPM family is no last operation, and its
++	 * result is not one either. No operation (0) has no result.
++	 */
++	if (!last_found || !ppib->lppr) {
++		ppib->lppr = 0;
++		ppib->pprp = 0;
++	}
+ 
+ 	/* Physical Presence OpRegion */
+ 	struct opregion opreg = OPREGION("PPOP", SYSTEMMEMORY, (uintptr_t)ppib,
+-- 
+2.56.1
+
