@@ -160,6 +160,9 @@ KNOWN_FW_LOG = (
     (r"HECI: CSE device 16\.0 is disabled", "m920x",
      "alla ripresa da S3 con il ME spento (me_state): la ramstage lo cerca e lo trova nascosto; dalla "
      "patch 0286 lo dice al livello debug", (1, 7, 0)),
+    (r"Unknown min d_state for PCI: 00:16\.4", "m920x",
+     "HECI3, acceso dal devicetree della board, mancava nella tabella degli stati D minimi di Cannon "
+     "Lake: si vede solo con il ME acceso; dalla patch 0317 e' nella tabella, senza vincolo", (1, 7, 0)),
     (r"PMC: Duplicate GPE DW register values detected", "m920x",
      "dal bootblock di una parte RO di prima della patch 0166 (una capsula non la riscrive); "
      "il ramstage con la 0166 non lo stampa piu'"),

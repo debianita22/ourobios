@@ -302,3 +302,4 @@
 0314-drivers-smmstore-End-the-commit-record-of-a-reclaim-.patch
 0315-mb-lenovo-haswell-Tell-the-native-RAM-init-the-DRAM-.patch
 0316-soc-intel-common-graphics-Expose-an-IGD-option-ROM-o.patch
+0317-soc-intel-cannonlake-List-the-other-CSE-functions-in.patch
