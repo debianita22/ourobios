@@ -647,10 +647,10 @@ index 00000000000..5752eb2aab5
 +BOOT_STATE_INIT_ENTRY(BS_PRE_DEVICE, BS_ON_ENTRY, reclaim_recover, NULL);
 +#endif
 diff --git a/src/drivers/smmstore/smi.c b/src/drivers/smmstore/smi.c
-index 17f0bd84f12..8cd6e89d954 100644
+index 411e46d9149..2a52b173177 100644
 --- a/src/drivers/smmstore/smi.c
 +++ b/src/drivers/smmstore/smi.c
-@@ -395,6 +395,19 @@ uint32_t smmstore_exec(uint8_t command, void *param)
+@@ -405,6 +405,19 @@ uint32_t smmstore_exec(uint8_t command, void *param)
  		}
  		ret = smmstore_options_lock();
  		break;
@@ -671,7 +671,7 @@ index 17f0bd84f12..8cd6e89d954 100644
  		printk(BIOS_DEBUG, "Unknown SMM store command: 0x%02x\n", command);
  		ret = SMMSTORE_RET_UNSUPPORTED;
 diff --git a/src/drivers/smmstore/store.c b/src/drivers/smmstore/store.c
-index 4c981b7ebce..3d2ab5b3cfc 100644
+index 52c5ad24956..89bef0a4cfd 100644
 --- a/src/drivers/smmstore/store.c
 +++ b/src/drivers/smmstore/store.c
 @@ -104,9 +104,43 @@ static bool locks_protecting(void)
@@ -719,7 +719,7 @@ index 4c981b7ebce..3d2ab5b3cfc 100644
  	if (!mor_lock_allows(store_offset, data, size))
  		return false;
 diff --git a/src/include/smmstore.h b/src/include/smmstore.h
-index 4a365c54206..d6d7a23168c 100644
+index d2a89ad3a65..1813beb3fc0 100644
 --- a/src/include/smmstore.h
 +++ b/src/include/smmstore.h
 @@ -99,6 +99,33 @@
@@ -756,7 +756,7 @@ index 4a365c54206..d6d7a23168c 100644
  /*
   * Used by capsule updates as a standalone command or modifier to v2 commands.
   *
-@@ -205,6 +232,55 @@ bool smmstore_mor_protecting(void);
+@@ -204,6 +231,55 @@ bool smmstore_mor_protecting(void);
   */
  bool smmstore_mor_write_allowed(size_t offset, const void *data, size_t size);
  

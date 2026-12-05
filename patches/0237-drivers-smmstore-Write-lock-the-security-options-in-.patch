@@ -357,7 +357,7 @@ index ebfce2a361..6b99d7b551 100644
  		printk(BIOS_DEBUG, "Unknown SMM store command: 0x%02x\n", command);
  		ret = SMMSTORE_RET_UNSUPPORTED;
 diff --git a/src/drivers/smmstore/store.c b/src/drivers/smmstore/store.c
-index 95f3b7fd57..d70e0a6e5b 100644
+index c706595d5e..2d44f3f7b1 100644
 --- a/src/drivers/smmstore/store.c
 +++ b/src/drivers/smmstore/store.c
 @@ -58,6 +58,38 @@ static bool mor_lock_allows(size_t store_offset, const void *data, size_t size)
@@ -399,7 +399,7 @@ index 95f3b7fd57..d70e0a6e5b 100644
  static int has_capsules = -1;
  
  int smmstore_preprocess_cmd(uint8_t *cmd, void *param)
-@@ -370,6 +402,19 @@ int smmstore_rawwrite_region(uint32_t block_id, uint32_t offset, uint32_t bufsiz
+@@ -353,6 +385,19 @@ int smmstore_rawwrite_region(uint32_t block_id, uint32_t offset, uint32_t bufsiz
  		}
  	}
  #endif
@@ -419,7 +419,7 @@ index 95f3b7fd57..d70e0a6e5b 100644
  
  	ssize_t ret = rdev_writeat(&store, data, 0, bufsize);
  	rdev_munmap(&com_buf, ptr);
-@@ -397,6 +442,10 @@ int smmstore_rawclear_region(uint32_t block_id)
+@@ -380,6 +425,10 @@ int smmstore_rawclear_region(uint32_t block_id)
  	if (!mor_lock_allows((size_t)block_id * SMM_BLOCK_SIZE, NULL, SMM_BLOCK_SIZE))
  		return -1;
  #endif
@@ -431,7 +431,7 @@ index 95f3b7fd57..d70e0a6e5b 100644
  	ssize_t ret = rdev_eraseat(&store, block_id * SMM_BLOCK_SIZE, SMM_BLOCK_SIZE);
  	if (ret != SMM_BLOCK_SIZE) {
 diff --git a/src/include/smmstore.h b/src/include/smmstore.h
-index 97da694a86..a10ca44cbc 100644
+index a7545c1344..dc2cf0e330 100644
 --- a/src/include/smmstore.h
 +++ b/src/include/smmstore.h
 @@ -90,6 +90,15 @@
@@ -450,7 +450,7 @@ index 97da694a86..a10ca44cbc 100644
  /*
   * Used by capsule updates as a standalone command or modifier to v2 commands.
   *
-@@ -196,6 +205,16 @@ bool smmstore_mor_protecting(void);
+@@ -195,6 +204,16 @@ bool smmstore_mor_protecting(void);
   */
  bool smmstore_mor_write_allowed(size_t offset, const void *data, size_t size);
  

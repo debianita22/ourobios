@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Domenico D'Arrigo <d.darrigo@outlook.it>
+Date: Fri, 4 Dec 2026 20:35:06 +0100
+Subject: [PATCH] LvglLib: Give the stdint.h limits values that #if can read
+
+LvglUefiPort.h, the <stdint.h> of LvglLib, defines INT8_MAX and the
+other limits as the MAX_ and MIN_ macros of Base.h, which carry a cast,
+((UINT16)0xFFFF), and has no SIZE_MAX. C asks for constant expressions
+that #if can evaluate. The binary font loader of LVGL release/v9.6
+after v9.6.0 (fix(font): validate and bound the fields read from a
+binary font, e264cd8) checks them in #if, and every file of it stops:
+
+  lv_binfont_loader.c:511:17: note: in expansion of macro 'UINT16_MAX'
+    511 | #if SIZE_MAX <= UINT16_MAX
+  Base.h:332:30: error: missing binary operator before token '0xFFFF'
+
+Without SIZE_MAX the same #if would read 0 for it, and the code under
+it would not build either.
+
+Define the limits as plain literals of the same values and types
+after the integer promotions (U, LL and ULL where the type is unsigned
+int, long long or unsigned long long, as INT64 and UINT64 are), the
+minima from them, and SIZE_MAX as the maximum of UINTN: 32 bits on
+IA32 and ARM, 64 bits on the others. UINT8_MIN and the other minima
+of unsigned types, which <stdint.h> does not have, stay as they are.
+
+TEST=The payload of the M920x (UefiPayloadPkg, GCC -Werror, RELEASE,
+X64) builds with LVGL v9.6.0-47-g776f4c4983ae; in QEMU q35 the setup
+opens and draws (tools/build.sh smoke).
+---
+ Library/LvglLib/LvglUefiPort.h | 36 ++++++++++++++++++++++------------
+ 1 file changed, 23 insertions(+), 13 deletions(-)
+
+diff --git a/Library/LvglLib/LvglUefiPort.h b/Library/LvglLib/LvglUefiPort.h
+index ba5efb5..544cabf 100644
+--- a/Library/LvglLib/LvglUefiPort.h
++++ b/Library/LvglLib/LvglUefiPort.h
+@@ -35,19 +35,29 @@ typedef uint16_t  uint_fast16_t;
+ typedef uint32_t  uint_fast32_t;
+ typedef uint64_t  uint_fast64_t;
+ 
+-#define INT8_MAX    MAX_INT8
+-#define INT16_MAX   MAX_INT16
+-#define INT32_MAX   MAX_INT32
+-#define INT64_MAX   MAX_INT64
+-#define UINT8_MAX   MAX_UINT8
+-#define UINT16_MAX  MAX_UINT16
+-#define UINT32_MAX  MAX_UINT32
+-#define UINT64_MAX  MAX_UINT64
+-
+-#define INT8_MIN    MIN_INT8
+-#define INT16_MIN   MIN_INT16
+-#define INT32_MIN   MIN_INT32
+-#define INT64_MIN   MIN_INT64
++//
++// As <stdint.h> has them: constant expressions that #if can evaluate, which
++// the MAX_ and MIN_ macros of Base.h, with their casts, are not
++//
++#define INT8_MAX    0x7F
++#define INT16_MAX   0x7FFF
++#define INT32_MAX   0x7FFFFFFF
++#define INT64_MAX   0x7FFFFFFFFFFFFFFFLL
++#define UINT8_MAX   0xFF
++#define UINT16_MAX  0xFFFF
++#define UINT32_MAX  0xFFFFFFFFU
++#define UINT64_MAX  0xFFFFFFFFFFFFFFFFULL
++
++#if defined (MDE_CPU_IA32) || defined (MDE_CPU_ARM)
++#define SIZE_MAX  UINT32_MAX
++#else
++#define SIZE_MAX  UINT64_MAX
++#endif
++
++#define INT8_MIN    (-INT8_MAX - 1)
++#define INT16_MIN   (-INT16_MAX - 1)
++#define INT32_MIN   (-INT32_MAX - 1)
++#define INT64_MIN   (-INT64_MAX - 1)
+ #define UINT8_MIN   MIN_UINT8
+ #define UINT16_MIN  MIN_UINT16
+ #define UINT32_MIN  MIN_UINT32
+-- 
+2.56.1
+

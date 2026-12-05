@@ -206,7 +206,7 @@ CONFIG_LINEAR_FRAMEBUFFER_MAX_HEIGHT=1080
 # Payload: EDK II di TianoCore al tag stabile (edk2-stable202608) con
 # patches/tianocore e il package del progetto, edk2/OuroBiosPkg con LvglPkg
 # accanto (patch 0216, 0217): le righe di EDK2_PACKAGE_CONFIG di
-# tools/build.sh. Gli stessi sorgenti dell'EDK2 di MrChromebox 6c14abf con
+# tools/build.sh. Gli stessi sorgenti dell'EDK2 di MrChromebox 7b08bcaf con
 # patches/edk2 (tools/edk2-import.py), lo stesso payload byte per byte
 # (tools/build.sh edk2-parity)
 CONFIG_PAYLOAD_EDK2=y
@@ -219,6 +219,10 @@ CONFIG_EDK2_SECURE_BOOT_SUPPORT=y
 CONFIG_EDK2_BOOTSPLASH_FILE="m920x/bootsplash.bmp"
 CONFIG_EDK2_BOOT_MANAGER_ESCAPE=y
 CONFIG_EDK2_FOLLOW_BGRT_SPEC=y
+# Il logo e iPXE dentro il volume del payload, come prima: non in CBFS
+# (EDK2_CBFS_ASSETS di coreboot 26.09-959, di default con l'EDK2 di
+# MrChromebox; edk2-parity ne costruisce il payload con queste opzioni)
+# CONFIG_EDK2_CBFS_ASSETS is not set
 # iPXE con il solo driver Intel (patch 0075: la I219-LM, 8086:15bb) e
 # CSMWrap, come sul W541; il setup li spegne (General -> Boot)
 CONFIG_EDK2_ENABLE_IPXE=y

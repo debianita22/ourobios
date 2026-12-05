@@ -35,10 +35,10 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  3 files changed, 16 insertions(+), 1 deletion(-)
 
 diff --git a/payloads/external/Makefile.mk b/payloads/external/Makefile.mk
-index 8ca7962513..2ad8a9d679 100644
+index 54155ddb77..585eb9de53 100644
 --- a/payloads/external/Makefile.mk
 +++ b/payloads/external/Makefile.mk
-@@ -247,6 +247,7 @@ EDK2_PAYLOAD_ARGS = \
+@@ -271,6 +271,7 @@ EDK2_PAYLOAD_ARGS = \
  	CONFIG_SOC_AMD_COMMON_BLOCK_PSP_GEN2=$(CONFIG_SOC_AMD_COMMON_BLOCK_PSP_GEN2) \
  	CONFIG_DRIVERS_EFI_UPDATE_CAPSULES=$(CONFIG_DRIVERS_EFI_UPDATE_CAPSULES) \
  	CONFIG_DRIVERS_EFI_MAIN_FW_GUID=$(CONFIG_DRIVERS_EFI_MAIN_FW_GUID) \
@@ -47,10 +47,10 @@ index 8ca7962513..2ad8a9d679 100644
  	CONFIG_DRIVERS_EFI_CAPSULE_ON_DISK_SUPPORT=$(CONFIG_DRIVERS_EFI_CAPSULE_ON_DISK_SUPPORT) \
  	CONFIG_DRIVERS_EFI_CAPSULE_EMBED_FMP_DXE=$(CONFIG_DRIVERS_EFI_CAPSULE_EMBED_FMP_DXE) \
 diff --git a/payloads/external/edk2/Kconfig b/payloads/external/edk2/Kconfig
-index da0e5236aa..acb29c5b37 100644
+index b7a12816ad..64686f0150 100644
 --- a/payloads/external/edk2/Kconfig
 +++ b/payloads/external/edk2/Kconfig
-@@ -347,6 +347,20 @@ config EDK2_CUSTOM_BUILD_PARAMS
+@@ -365,6 +365,20 @@ config EDK2_CUSTOM_BUILD_PARAMS
  
  	  This option can support both macros `-D` and Pcds `--pcd`.
  
@@ -72,10 +72,10 @@ index da0e5236aa..acb29c5b37 100644
  	bool "Include iPXE in edk2 payload"
  	depends on !EDK2_REPO_OFFICIAL
 diff --git a/payloads/external/edk2/Makefile b/payloads/external/edk2/Makefile
-index 70da7e9d31..5695181144 100644
+index 02a0299f3b..459e4e5fc5 100644
 --- a/payloads/external/edk2/Makefile
 +++ b/payloads/external/edk2/Makefile
-@@ -140,7 +140,7 @@ endif
+@@ -148,7 +148,7 @@ endif
  # CAPSULE_MAIN_FW_GUID	=
  ifeq ($(CONFIG_DRIVERS_EFI_UPDATE_CAPSULES),y)
  BUILD_STR += -D CAPSULE_SUPPORT=TRUE

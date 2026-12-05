@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sean Rhodes <sean@starlabs.systems>
+Date: Sun, 5 Jul 2026 21:26:15 +0100
+Subject: [PATCH] MdeModulePkg/Core: Preserve reserved MMIO allocation HOBs
+
+[ouroBIOS: commit 959ce4edba74 of MrChromebox's edk2, as it is]
+
+Linux requires the MCFG ECAM window to be present in the UEFI memory map
+as reserved memory. Keep MMIO allocation HOBs that were supplied by the
+bootloader even when the backing GCD descriptor is MMIO, so DXE can use
+ECAM while the final UEFI memory map still reserves it for the OS.
+
+TEST=Built StarLite Mk V/Lite ADL 26.07 with EDK2 cbmem logging.
+TEST=On StarLite Mk V/Lite ADL, fwts mcfg passes 2/2 and reports 0xc0000000-0xcfffffff as Reserved.
+TEST=Linux dmesg shows ACPI BGRT, simple-framebuffer/simpledrm and PCI ECAM without an MMCONFIG not-reserved rejection.
+
+Signed-off-by: Sean Rhodes <sean@starlabs.systems>
+---
+ MdeModulePkg/Core/Dxe/Gcd/Gcd.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/MdeModulePkg/Core/Dxe/Gcd/Gcd.c b/MdeModulePkg/Core/Dxe/Gcd/Gcd.c
+index de27f63791164b22c4091ca0c01a0333b8e26789..3f61cfd15b05db9c9189988d62240e43b10c351a 100644
+--- a/MdeModulePkg/Core/Dxe/Gcd/Gcd.c
++++ b/MdeModulePkg/Core/Dxe/Gcd/Gcd.c
+@@ -2800,6 +2800,16 @@ CoreInitializeGcdServices (
+               mDefaultMaximumAddress
+               );
+           }
++        } else if (!EFI_ERROR (Status) &&
++                   (Descriptor.GcdMemoryType == EfiGcdMemoryTypeMemoryMappedIo) &&
++                   (MemoryHob->AllocDescriptor.MemoryType == EfiReservedMemoryType))
++        {
++          CoreAddMemoryDescriptor (
++            MemoryHob->AllocDescriptor.MemoryType,
++            MemoryHob->AllocDescriptor.MemoryBaseAddress,
++            RShiftU64 (MemoryHob->AllocDescriptor.MemoryLength, EFI_PAGE_SHIFT),
++            Descriptor.Capabilities & (~EFI_MEMORY_RUNTIME)
++            );
+         }
+       }
+     }

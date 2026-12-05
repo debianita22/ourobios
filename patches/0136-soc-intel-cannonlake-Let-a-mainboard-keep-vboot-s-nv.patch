@@ -22,10 +22,10 @@ Claude-Session: https://claude.ai/code/session_01TnH4v9ZgSCT6oudGt6KtJL
  1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/src/soc/intel/cannonlake/Kconfig b/src/soc/intel/cannonlake/Kconfig
-index fa0242624f..df2af90ca6 100644
+index c76de50704..0aa6772923 100644
 --- a/src/soc/intel/cannonlake/Kconfig
 +++ b/src/soc/intel/cannonlake/Kconfig
-@@ -293,8 +293,8 @@ config SOC_INTEL_COMMON_LPSS_UART_CLK_N_VAL
+@@ -294,8 +294,8 @@ config SOC_INTEL_COMMON_LPSS_UART_CLK_N_VAL
  config VBOOT
  	select VBOOT_MUST_REQUEST_DISPLAY
  	select VBOOT_STARTS_IN_BOOTBLOCK

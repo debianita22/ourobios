@@ -21,7 +21,7 @@ TianoCore's UefiPayloadPkg does not list. The SD block of the platform
 is TianoCore's again: SdMmcPciHcDxe, EmmcDxe and SdDxe.
 ---
 diff --git a/UefiPayloadPkg/Include/Coreboot.h b/UefiPayloadPkg/Include/Coreboot.h
-index 2c2320d0ce8c872c2ed19cab9fd6c7a53dbdfaaa..0cde4c88df0244aa8ff5c436def449891333ed86 100644
+index 2c2320d0c..0cde4c88d 100644
 --- a/UefiPayloadPkg/Include/Coreboot.h
 +++ b/UefiPayloadPkg/Include/Coreboot.h
 @@ -249,23 +249,6 @@ struct cb_cbmem_tab {
@@ -50,7 +50,7 @@ index 2c2320d0ce8c872c2ed19cab9fd6c7a53dbdfaaa..0cde4c88df0244aa8ff5c436def44989
    UINT32    tag;
 diff --git a/UefiPayloadPkg/Include/Guid/SdhciNonPciInfoGuid.h b/UefiPayloadPkg/Include/Guid/SdhciNonPciInfoGuid.h
 deleted file mode 100644
-index ff52791a2c8cf9f31452dc07142b5a2e49dc18ed..0000000000000000000000000000000000000000
+index ff52791a2..000000000
 --- a/UefiPayloadPkg/Include/Guid/SdhciNonPciInfoGuid.h
 +++ /dev/null
 @@ -1,40 +0,0 @@
@@ -95,18 +95,18 @@ index ff52791a2c8cf9f31452dc07142b5a2e49dc18ed..00000000000000000000000000000000
 -  SDHCI_NONPCI_CONTROL  Ctrl[SDHCI_NONPCI_CTRL_MAX];
 -} SDHCI_NONPCI_INFO;
 diff --git a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
-index 6bf284c607da3c01ea11d6bb731e6687605f0677..554cd569f31df871f27ea2c05fd7b95dbac38399 100644
+index 78573251b..4c8b7a9e6 100644
 --- a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
 +++ b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
-@@ -21,7 +21,6 @@
- #include <IndustryStandard/Acpi.h>
- #include <Coreboot.h>
+@@ -61,7 +61,6 @@ CbMemTypeToE820Type (
+ }
+ 
  #include <Guid/CfrSetupMenuGuid.h>
 -#include <Guid/SdhciNonPciInfoGuid.h>
  #include <UniversalPayload/PciRootBridges.h>
  
  /**
-@@ -628,80 +627,13 @@ ParseGfxDeviceInfo (
+@@ -668,80 +667,13 @@ ParseGfxDeviceInfo (
  }
  
  /**
@@ -192,7 +192,7 @@ index 6bf284c607da3c01ea11d6bb731e6687605f0677..554cd569f31df871f27ea2c05fd7b95d
  RETURN_STATUS
  EFIAPI
  ParseRootBridgeInfo (
-@@ -769,10 +701,6 @@ ParseMiscInfo (
+@@ -809,10 +741,6 @@ ParseMiscInfo (
      DEBUG ((DEBUG_INFO, "Failed to create PCI root bridge info guid hob\n"));
    }
  
@@ -204,7 +204,7 @@ index 6bf284c607da3c01ea11d6bb731e6687605f0677..554cd569f31df871f27ea2c05fd7b95d
    // CFR has several CB tags, though these are nested structures,
    // not for individual table-to-HOB conversion
 diff --git a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.inf b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.inf
-index 32803157e72adfeb2365c04d6cde87c5637137c9..c73bf66153c8b2cbb4e952ccb2be31bbd64b3a28 100644
+index 32803157e..c73bf6615 100644
 --- a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.inf
 +++ b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.inf
 @@ -40,7 +40,6 @@

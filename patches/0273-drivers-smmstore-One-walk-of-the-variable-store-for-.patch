@@ -30,14 +30,14 @@ takes 0.29 s, 44 ms an SMI, against 0.58 s and 84 ms with rc3.
 
 Change-Id: I607788b7529b4706154ce11027dd690eaee902c7
 ---
- src/drivers/efi/efivars.c           | 86 +++++++++++++++++++++++++++++
+ src/drivers/efi/efivars.c           | 87 +++++++++++++++++++++++++++++
  src/drivers/efi/efivars.h           | 24 ++++++++
  src/drivers/smmstore/options_lock.c | 72 +++++++++++++++---------
  tests/drivers/efivars.c             | 57 +++++++++++++++++++
- 4 files changed, 213 insertions(+), 26 deletions(-)
+ 4 files changed, 214 insertions(+), 26 deletions(-)
 
 diff --git a/src/drivers/efi/efivars.c b/src/drivers/efi/efivars.c
-index d88ef9f5e72..a4b21b735d0 100644
+index 5d3c74699f0..192e14115ce 100644
 --- a/src/drivers/efi/efivars.c
 +++ b/src/drivers/efi/efivars.c
 @@ -2,6 +2,7 @@
@@ -48,8 +48,8 @@ index d88ef9f5e72..a4b21b735d0 100644
  #include <console/console.h>
  
  #include <Uefi/UefiBaseType.h>
-@@ -731,6 +732,91 @@ enum cb_err efi_fv_get_option(const struct region_device *rdev,
- 	return walk_variables(&store_rdev, auth_format, find_and_copy, &args, NULL);
+@@ -760,6 +761,92 @@ enum cb_err efi_fv_get_option(const struct region_device *rdev,
+ 			      CHECK_UNUSED_NEXT_HEADER);
  }
  
 +struct efi_find_many_args {
@@ -127,7 +127,8 @@ index d88ef9f5e72..a4b21b735d0 100644
 +			.count = count,
 +		};
 +		/* The walker never stops: a walk to the end returns "not found" */
-+		ret = walk_variables(&store_rdev, auth_format, find_and_copy_many, &args, NULL);
++		ret = walk_variables(&store_rdev, auth_format, find_and_copy_many, &args, NULL,
++				     CHECK_UNUSED_NEXT_HEADER);
 +		if (ret == CB_EFI_OPTION_NOT_FOUND)
 +			return CB_SUCCESS;
 +	}
@@ -309,10 +310,10 @@ index 06c86429a28..08b09787a08 100644
  		state->armed = 1;
  		printk(BIOS_INFO, "Option lock: armed, the security options are read-only to the OS\n");
 diff --git a/tests/drivers/efivars.c b/tests/drivers/efivars.c
-index 682055b641b..d77efc045df 100644
+index 920fc3fb277..3adab17a434 100644
 --- a/tests/drivers/efivars.c
 +++ b/tests/drivers/efivars.c
-@@ -739,6 +739,62 @@ static void assert_flash_changed_at(const size_t *offsets, size_t count)
+@@ -765,6 +765,62 @@ static void assert_flash_changed_at(const size_t *offsets, size_t count)
  	}
  }
  
@@ -375,7 +376,7 @@ index 682055b641b..d77efc045df 100644
  /* Only the variables of the guid go, one state byte each, live or in transition */
  static void efi_test_delete_options(void **state)
  {
-@@ -939,6 +995,7 @@ int main(void)
+@@ -966,6 +1022,7 @@ int main(void)
  		cmocka_unit_test(efi_test_propagate_print_name_read_error),
  		cmocka_unit_test(efi_test_propagate_data_read_error),
  		cmocka_unit_test(efi_test_exact_fit_write),

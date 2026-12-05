@@ -18,3 +18,4 @@
 0019-LvglLib-Leave-the-UEFI-header-bindings-out-of-lvgl.h.patch
 0020-LvglLib-Build-LVGL-v9.6.patch
 0021-LvglPkg-Use-the-per-flag-setters-of-LVGL-v9.6.patch
+0022-LvglLib-Give-the-stdint.h-limits-values-that-if-can-.patch

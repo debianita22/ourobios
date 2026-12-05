@@ -66,10 +66,10 @@ index 6b99d7b551..c48a16ae24 100644
  		break;
  	case SMMSTORE_CMD_VBOOT_TRY_OTHER:
 diff --git a/src/include/smmstore.h b/src/include/smmstore.h
-index a10ca44cbc..563533ae18 100644
+index dc2cf0e330..6b3de9f6a7 100644
 --- a/src/include/smmstore.h
 +++ b/src/include/smmstore.h
-@@ -219,4 +219,7 @@ bool smmstore_options_write_allowed(size_t offset, const void *data, size_t size
+@@ -218,4 +218,7 @@ bool smmstore_options_write_allowed(size_t offset, const void *data, size_t size
  struct lb_header;
  void lb_smmstorev2(struct lb_header *header);
  
@@ -78,10 +78,10 @@ index a10ca44cbc..563533ae18 100644
 +
  #endif
 diff --git a/src/soc/intel/cannonlake/Kconfig b/src/soc/intel/cannonlake/Kconfig
-index 0abf1995c5..09593dfc81 100644
+index 6187f8a7f9..b18ecc71f3 100644
 --- a/src/soc/intel/cannonlake/Kconfig
 +++ b/src/soc/intel/cannonlake/Kconfig
-@@ -131,6 +131,18 @@ config SOC_INTEL_COMETLAKE_V
+@@ -132,6 +132,18 @@ config SOC_INTEL_COMETLAKE_V
  	bool
  	select SOC_INTEL_COMETLAKE
  

@@ -2744,19 +2744,19 @@ index 000000000..51ca5819f
 +  gEfiGraphicsOutputProtocolGuid      ## SOMETIMES_CONSUMES
 +  gFirmwareUpdateStatusProtocolGuid   ## SOMETIMES_CONSUMES
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dec b/UefiPayloadPkg/UefiPayloadPkg.dec
-index 88825c871..ed0b5f8f3 100644
+index e7a9b4e0b..8af60497f 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dec
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dec
-@@ -21,6 +21,8 @@
-   PayloadEntryHelperLib|Include/Library/PayloadEntryHelperLib.h
+@@ -22,6 +22,8 @@
    BootSplashLib|Include/Library/BootSplashLib.h
    CbfsLib|Include/Library/CbfsLib.h
+   CbfsAssetLib|Include/Library/CbfsAssetLib.h
 +  ## @libraryclass  The firmware update screen; also a DisplayUpdateProgressLib
 +  UpdateScreenLib|Include/Library/UpdateScreenLib.h
  
  [Guids]
    # SMMSTORE for coreboot and EDK-2
-@@ -98,6 +100,9 @@
+@@ -102,6 +104,9 @@
    # Gop Temp
    #
    gPlatformGOPPolicyGuid                  = { 0xec2e931b, 0x3281, 0x48a5, { 0x81, 0x07, 0xdf, 0x8a, 0x8b, 0xed, 0x3c, 0x5d } }
@@ -2767,10 +2767,10 @@ index 88825c871..ed0b5f8f3 100644
  ################################################################################
  #
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index 625b2829b..33c5bf008 100644
+index b5848a2a4..e70996dd6 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
-@@ -390,10 +390,9 @@
+@@ -387,10 +387,9 @@
    OemHookStatusCodeLib|MdeModulePkg/Library/OemHookStatusCodeLibNull/OemHookStatusCodeLibNull.inf
  !if $(CAPSULE_SUPPORT) == TRUE
    CapsuleLib|MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleLib.inf
@@ -2784,7 +2784,7 @@ index 625b2829b..33c5bf008 100644
    # If there are no specific checks to do, null-library suffices
    CapsuleUpdatePolicyLib|FmpDevicePkg/Library/CapsuleUpdatePolicyLibNull/CapsuleUpdatePolicyLibNull.inf
    FmpAuthenticationLib|SecurityPkg/Library/FmpAuthenticationLibPkcs7/FmpAuthenticationLibPkcs7.inf
-@@ -406,6 +405,7 @@
+@@ -403,6 +402,7 @@
    CapsuleLib|MdeModulePkg/Library/DxeCapsuleLibNull/DxeCapsuleLibNull.inf
    !endif
    SecurityManagementLib|MdeModulePkg/Library/DxeSecurityManagementLib/DxeSecurityManagementLib.inf

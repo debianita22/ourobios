@@ -83,7 +83,7 @@ index 000000000..dfa8e9c08
 +
 +#endif
 diff --git a/MdeModulePkg/MdeModulePkg.dec b/MdeModulePkg/MdeModulePkg.dec
-index f2ecdd8a3a92cfe5cea7619b1946230aa46577af..fddc05598ba14dd6f34052d8a1786095b27ac529 100644
+index 225ded3454c265d1f7e9039be5f129037b30e5f8..370272e889a86029c88c6778c3d89d26484021b0 100644
 --- a/MdeModulePkg/MdeModulePkg.dec
 +++ b/MdeModulePkg/MdeModulePkg.dec
 @@ -772,6 +772,10 @@

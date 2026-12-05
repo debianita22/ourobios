@@ -30,7 +30,7 @@ does what it did. No EDK2 build here.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
 diff --git a/MdeModulePkg/MdeModulePkg.dec b/MdeModulePkg/MdeModulePkg.dec
-index 6ac73e6ce1aa2040016be5c0d4f2ec1ce0c3cc32..ff3169f06cb9ba5bbb80790d7000db0eafd9d388 100644
+index 8dc1b7544917c2fc0392c55fd59c0ef64064d492..4b3e541cf2ed6edd944ece8de136bdf1b120d02c 100644
 --- a/MdeModulePkg/MdeModulePkg.dec
 +++ b/MdeModulePkg/MdeModulePkg.dec
 @@ -1037,6 +1037,17 @@

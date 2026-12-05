@@ -33,7 +33,7 @@ is TianoCore's again: SdMmcPciHcDxe, EmmcDxe and SdDxe.
  delete mode 100644 UefiPayloadPkg/SdhciNonPciDxe/SdhciNonPciDxe.inf
 
 diff --git a/UefiPayloadPkg/Include/Coreboot.h b/UefiPayloadPkg/Include/Coreboot.h
-index 2c2320d0ce8c872c2ed19cab9fd6c7a53dbdfaaa..0cde4c88df0244aa8ff5c436def449891333ed86 100644
+index 2c2320d0c..0cde4c88d 100644
 --- a/UefiPayloadPkg/Include/Coreboot.h
 +++ b/UefiPayloadPkg/Include/Coreboot.h
 @@ -249,23 +249,6 @@ struct cb_cbmem_tab {
@@ -62,7 +62,7 @@ index 2c2320d0ce8c872c2ed19cab9fd6c7a53dbdfaaa..0cde4c88df0244aa8ff5c436def44989
    UINT32    tag;
 diff --git a/UefiPayloadPkg/Include/Guid/SdhciNonPciInfoGuid.h b/UefiPayloadPkg/Include/Guid/SdhciNonPciInfoGuid.h
 deleted file mode 100644
-index ff52791a2c8cf9f31452dc07142b5a2e49dc18ed..0000000000000000000000000000000000000000
+index ff52791a2..000000000
 --- a/UefiPayloadPkg/Include/Guid/SdhciNonPciInfoGuid.h
 +++ /dev/null
 @@ -1,40 +0,0 @@
@@ -107,18 +107,18 @@ index ff52791a2c8cf9f31452dc07142b5a2e49dc18ed..00000000000000000000000000000000
 -  SDHCI_NONPCI_CONTROL  Ctrl[SDHCI_NONPCI_CTRL_MAX];
 -} SDHCI_NONPCI_INFO;
 diff --git a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
-index 6bf284c607da3c01ea11d6bb731e6687605f0677..554cd569f31df871f27ea2c05fd7b95dbac38399 100644
+index 78573251b..4c8b7a9e6 100644
 --- a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
 +++ b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
-@@ -21,7 +21,6 @@
- #include <IndustryStandard/Acpi.h>
- #include <Coreboot.h>
+@@ -61,7 +61,6 @@ CbMemTypeToE820Type (
+ }
+ 
  #include <Guid/CfrSetupMenuGuid.h>
 -#include <Guid/SdhciNonPciInfoGuid.h>
  #include <UniversalPayload/PciRootBridges.h>
  
  /**
-@@ -628,80 +627,13 @@ ParseGfxDeviceInfo (
+@@ -668,80 +667,13 @@ ParseGfxDeviceInfo (
  }
  
  /**
@@ -204,7 +204,7 @@ index 6bf284c607da3c01ea11d6bb731e6687605f0677..554cd569f31df871f27ea2c05fd7b95d
  RETURN_STATUS
  EFIAPI
  ParseRootBridgeInfo (
-@@ -769,10 +701,6 @@ ParseMiscInfo (
+@@ -809,10 +741,6 @@ ParseMiscInfo (
      DEBUG ((DEBUG_INFO, "Failed to create PCI root bridge info guid hob\n"));
    }
  
@@ -216,7 +216,7 @@ index 6bf284c607da3c01ea11d6bb731e6687605f0677..554cd569f31df871f27ea2c05fd7b95d
    // CFR has several CB tags, though these are nested structures,
    // not for individual table-to-HOB conversion
 diff --git a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.inf b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.inf
-index 32803157e72adfeb2365c04d6cde87c5637137c9..c73bf66153c8b2cbb4e952ccb2be31bbd64b3a28 100644
+index 32803157e..c73bf6615 100644
 --- a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.inf
 +++ b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.inf
 @@ -40,7 +40,6 @@
@@ -229,7 +229,7 @@ index 32803157e72adfeb2365c04d6cde87c5637137c9..c73bf66153c8b2cbb4e952ccb2be31bb
    gUefiPayloadPkgTokenSpaceGuid.PcdBootloaderParameter
 diff --git a/UefiPayloadPkg/SdhciNonPciDxe/SdhciNonPciDxe.c b/UefiPayloadPkg/SdhciNonPciDxe/SdhciNonPciDxe.c
 deleted file mode 100644
-index a1986bfef6d01082a8f41865b3de25dc1775413c..0000000000000000000000000000000000000000
+index a1986bfef..000000000
 --- a/UefiPayloadPkg/SdhciNonPciDxe/SdhciNonPciDxe.c
 +++ /dev/null
 @@ -1,274 +0,0 @@
@@ -509,7 +509,7 @@ index a1986bfef6d01082a8f41865b3de25dc1775413c..00000000000000000000000000000000
 -}
 diff --git a/UefiPayloadPkg/SdhciNonPciDxe/SdhciNonPciDxe.h b/UefiPayloadPkg/SdhciNonPciDxe/SdhciNonPciDxe.h
 deleted file mode 100644
-index 0fc965770ce950ba5937aaaff4b83a63f8d46138..0000000000000000000000000000000000000000
+index 0fc965770..000000000
 --- a/UefiPayloadPkg/SdhciNonPciDxe/SdhciNonPciDxe.h
 +++ /dev/null
 @@ -1,65 +0,0 @@
@@ -580,7 +580,7 @@ index 0fc965770ce950ba5937aaaff4b83a63f8d46138..00000000000000000000000000000000
 -#endif
 diff --git a/UefiPayloadPkg/SdhciNonPciDxe/SdhciNonPciDxe.inf b/UefiPayloadPkg/SdhciNonPciDxe/SdhciNonPciDxe.inf
 deleted file mode 100644
-index f08ce1ef0af222011c4ddd366289a86d1a764f7b..0000000000000000000000000000000000000000
+index f08ce1ef0..000000000
 --- a/UefiPayloadPkg/SdhciNonPciDxe/SdhciNonPciDxe.inf
 +++ /dev/null
 @@ -1,44 +0,0 @@
@@ -629,23 +629,23 @@ index f08ce1ef0af222011c4ddd366289a86d1a764f7b..00000000000000000000000000000000
 -[Depex]
 -  TRUE
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dec b/UefiPayloadPkg/UefiPayloadPkg.dec
-index bdaf58d931655306cca203397671c9e95b432e6e..930c0df5a1cdcd6c505ad3e6e231a05376671932 100644
+index faca93c17..9ffcfae3c 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dec
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dec
-@@ -69,8 +69,6 @@
+@@ -70,8 +70,6 @@
    gEfiFirmwareInfoHobGuid  = { 0xe0653829, 0x274e, 0x4b1e, { 0x87, 0x2d, 0xa2, 0x20, 0xf5, 0xaf, 0x8f, 0x3d } }
    ## Include/Guid/BootMediaInfoGuid.h
    gEfiBootMediaInfoHobGuid = { 0xd0fad08b, 0xb129, 0x40ff, { 0xb8, 0x29, 0xf5, 0x9a, 0xbe, 0x75, 0x83, 0x8e } }
 -  ## Include/Guid/SdhciNonPciInfoGuid.h
 -  gUefiSdhciNonPciInfoGuid = { 0x374cb7ae, 0x5560, 0x4ed2, { 0xbd, 0x88, 0x1d, 0x80, 0x1f, 0x1b, 0xd4, 0x96 } }
  
-   gEfiTcgPhysicalPresenceInfoHobGuid = { 0xf367be59, 0x5891, 0x40eb, { 0x21, 0x44, 0xed, 0x2e, 0xac, 0x57, 0xfd, 0x14 }}
- 
+   ## CBFS/FV bootsplash logo file (RAW BMP)
+   gUefiPayloadCbfsLogoGuid = { 0xa7c4e91f, 0x2b6d, 0x4f38, { 0x9e, 0x15, 0x6c, 0x8a, 0x4d, 0x2e, 0x7b, 0x01 } }
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index 699d2b7ef20dd9cba5abdd18acf1aef86f79cf19..c4f0c526bf450f4bdee4a4d61568744d64856b2c 100644
+index 55d0c735b..93d4dcbb0 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
-@@ -1423,11 +1423,6 @@
+@@ -1428,11 +1428,6 @@
    # SD/eMMC Support
    #
  !if $(SD_ENABLE) == TRUE
@@ -658,7 +658,7 @@ index 699d2b7ef20dd9cba5abdd18acf1aef86f79cf19..c4f0c526bf450f4bdee4a4d61568744d
    MdeModulePkg/Bus/Sd/EmmcDxe/EmmcDxe.inf
    MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index 9b2e252927805d60a919b58ec9194826917aa2e1..debf4e9344f0662a01ce0d32d242d08f1d206d29 100644
+index d945a31c7..f4abcb5b5 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
 @@ -463,8 +463,6 @@ INF  RuleOverride=BINARY USE = X64 FSDrivers/ntfs.inf

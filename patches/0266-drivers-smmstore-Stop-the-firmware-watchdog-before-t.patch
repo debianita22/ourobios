@@ -67,10 +67,10 @@ index c48a16ae..17f0bd84 100644
  		break;
  	case SMMSTORE_CMD_VBOOT_TRY_OTHER:
 diff --git a/src/include/smmstore.h b/src/include/smmstore.h
-index 563533ae..20391dfd 100644
+index 6b3de9f6..e7b19826 100644
 --- a/src/include/smmstore.h
 +++ b/src/include/smmstore.h
-@@ -219,7 +219,10 @@ bool smmstore_options_write_allowed(size_t offset, const void *data, size_t size
+@@ -218,7 +218,10 @@ bool smmstore_options_write_allowed(size_t offset, const void *data, size_t size
  struct lb_header;
  void lb_smmstorev2(struct lb_header *header);
  

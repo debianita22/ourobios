@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sean Rhodes <sean@starlabs.systems>
+Date: Sun, 5 Jul 2026 21:26:15 +0100
+Subject: [PATCH] UefiPayloadPkg: Reserve ECAM without hiding MMIO from DXE
+
+[ouroBIOS: commit 21e9e14133b1 of MrChromebox's edk2, as it is]
+
+Linux requires the MCFG ECAM window to be present in the UEFI memory map
+as reserved memory. Keep ECAM as EFI_RESOURCE_MEMORY_MAPPED_IO in the
+resource descriptor so PCI config access still works during DXE, then add
+a reserved-memory allocation HOB for the OS-visible memory map.
+
+TEST=Built StarLite Mk V/Lite ADL 26.07 with EDK2 cbmem logging.
+TEST=On StarLite Mk V/Lite ADL, fwts mcfg passes 2/2 and reports 0xc0000000-0xcfffffff as Reserved.
+TEST=Linux dmesg shows ACPI BGRT, simple-framebuffer/simpledrm and PCI ECAM without an MMCONFIG not-reserved rejection.
+
+Signed-off-by: Sean Rhodes <sean@starlabs.systems>
+---
+ UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c | 13 ++++++++++---
+ 1 file changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c
+index 1a46d67c76ed60dd8bf53b7539b00b43cd416623..55c23671c94b78c142a47265a37691e60e2260eb 100644
+--- a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c
++++ b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c
+@@ -59,9 +59,12 @@ MemInfoCallbackMmio (
+     return EFI_SUCCESS;
+   }
+ 
+-  if (MemoryMapEntry->Base == AcpiBoardInfo->PcieBaseAddress) {
++  if ((AcpiBoardInfo->PcieBaseSize != 0) &&
++      (MemoryMapEntry->Base == AcpiBoardInfo->PcieBaseAddress))
++  {
+     //
+-    // MMCONF is always MMIO
++    // ECAM must remain MMIO in the GCD map so DXE PCI config access works.
++    // DxeCore reports this range as reserved in the final UEFI memory map.
+     //
+     Type = EFI_RESOURCE_MEMORY_MAPPED_IO;
+   } else if (MemoryMapEntry->Base < mTopOfLowerUsableDram) {
+@@ -92,7 +95,11 @@ MemInfoCallbackMmio (
+   BuildResourceDescriptorHob (Type, Attribute, (EFI_PHYSICAL_ADDRESS)Base, Size);
+   DEBUG ((DEBUG_INFO, "buildhob: base = 0x%lx, size = 0x%lx, type = 0x%x\n", Base, Size, Type));
+ 
+-  if ((MemoryMapEntry->Type == E820_UNUSABLE) ||
++  if ((AcpiBoardInfo->PcieBaseSize != 0) &&
++      (MemoryMapEntry->Base == AcpiBoardInfo->PcieBaseAddress))
++  {
++    BuildMemoryAllocationHob (Base, Size, EfiReservedMemoryType);
++  } else if ((MemoryMapEntry->Type == E820_UNUSABLE) ||
+       (MemoryMapEntry->Type == E820_DISABLED))
+   {
+     BuildMemoryAllocationHob (Base, Size, EfiUnusableMemory);

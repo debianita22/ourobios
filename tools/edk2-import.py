@@ -117,6 +117,9 @@ PACKAGE_DECLS = {
     "UefiPayloadPkg/UefiPayloadPkg.dec": (
         # lo splash, la lettura di CBFS, la schermata di aggiornamento
         "BootSplashLib", "CbfsLib", "UpdateScreenLib",
+        # i file di CBFS come volumi in memoria (CbfsAssetLib, 6f74d6948 di
+        # MrChromebox) e il logo da CBFS di CbfsPayloadAssetsDxe (22b432313)
+        "CbfsAssetLib", "gUefiPayloadCbfsLogoGuid",
         "gUefiPayloadBootSplashGuid", "gBootSplashConfigFormSetGuid",
         "gFirmwareUpdateFormSetGuid", "gFirmwareUpdateStatusProtocolGuid",
         # le chiavi di Secure Boot di EnrollDefaultKeys
@@ -133,14 +136,19 @@ PACKAGE_DECLS = {
         "PcdSerialTerminalPrintEnabled",
         # il setup CFR e le regioni delle capsule
         "PcdCfrSetupMenuPasswordCategory", "PcdCfrSetupMenuGeneralCategory",
-        "PcdFmpDeviceSmmAllowedRegions"),
+        "PcdFmpDeviceSmmAllowedRegions",
+        # i lock armati prima di un'immagine che non e' del firmware
+        # (ThirdPartyImageLockLib, edk2/0068)
+        "gUefiPayloadThirdPartyImageEventGroupGuid"),
     "MdeModulePkg/MdeModulePkg.dec": (
         "gTimeDateSettingsFormSetGuid",),
 }
 # Gli header di quelle dichiarazioni, nuovi in R: in Include del package
 PACKAGE_HEADERS = ("UefiPayloadPkg/Include/Guid/BootSplashConfig.h",
                    "UefiPayloadPkg/Include/Guid/FirmwareUpdateConfig.h",
+                   "UefiPayloadPkg/Include/Guid/ThirdPartyImage.h",
                    "UefiPayloadPkg/Include/Library/BootSplashLib.h",
+                   "UefiPayloadPkg/Include/Library/CbfsAssetLib.h",
                    "UefiPayloadPkg/Include/Library/CbfsLib.h",
                    "UefiPayloadPkg/Include/Library/CfrHelpersLib.h",
                    "UefiPayloadPkg/Include/Library/UpdateScreenLib.h",
@@ -778,7 +786,12 @@ def main():
     for c in (base, head):
         git(mrc, "cat-file", "-e", c + "^{commit}")
     if git(mrc, "merge-base", base, head).strip() != base:
-        raise Error("%s non e' un antenato di %s" % (base[:12], head[:12]))
+        # la serie e il package si fanno dai commit di MrChromebox dopo il tag:
+        # il tag di TianoCore e' quello da cui parte il suo ramo, e si sposta
+        # con EDK2_MRCHROMEBOX_COMMIT (docs/edk2-migration.md, edk2-stable202611)
+        raise Error("EDK2_UPSTREAM_COMMIT %s non e' un antenato di %s: il tag di TianoCore deve essere "
+                    "quello da cui parte il ramo di MrChromebox, e si sposta con EDK2_MRCHROMEBOX_COMMIT"
+                    % (base[:12], head[:12]))
     tmp = tempfile.mkdtemp(prefix="edk2-import-")
     try:
         # R: il commit dei defconfig con patches/edk2

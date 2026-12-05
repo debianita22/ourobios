@@ -110,10 +110,10 @@ index db7b6ea8d0..b2e2a48219 100644
  		&igd_aperture,
  		NULL
 diff --git a/src/soc/intel/cannonlake/Kconfig b/src/soc/intel/cannonlake/Kconfig
-index df2af90ca6..0abf1995c5 100644
+index 0aa6772923..6187f8a7f9 100644
 --- a/src/soc/intel/cannonlake/Kconfig
 +++ b/src/soc/intel/cannonlake/Kconfig
-@@ -131,6 +131,14 @@ config SOC_INTEL_COMETLAKE_V
+@@ -132,6 +132,14 @@ config SOC_INTEL_COMETLAKE_V
  	bool
  	select SOC_INTEL_COMETLAKE
  

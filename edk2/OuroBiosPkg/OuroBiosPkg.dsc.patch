@@ -71,7 +71,19 @@
    #
    #  typedef struct {
    #    UINT16  VendorId;          ///< Vendor ID to match the PCI device.  The value 0xFFFF terminates the list of entries.
-@@ -171,7 +189,8 @@
+@@ -158,7 +176,11 @@
+   # For recent X86 CPU, 0x15 CPUID instruction will return Time Stamp Counter Frequence.
+   # This is how BaseCpuTimerLib works, and a recommended way to get Frequence, so set the default value as TRUE.
+   # Note: for emulation platform such as QEMU, this may not work and should set it as FALSE
++!if $(UNIVERSAL_PAYLOAD) == TRUE
+   DEFINE CPU_TIMER_LIB_ENABLE  = TRUE
++!else
++  DEFINE CPU_TIMER_LIB_ENABLE  = FALSE
++!endif
+ 
+   #
+   # HPET:  UEFI Payload will use HPET timer
+@@ -171,7 +193,8 @@
    #
    # Security
    #
@@ -81,7 +93,7 @@
  
    #
    # Flat DeviceTree handoff option:
-@@ -181,6 +200,53 @@
+@@ -181,6 +204,45 @@
    #
    HAND_OFF_FDT_ENABLE       = FALSE
  
@@ -94,10 +106,6 @@
 +  DEFINE NETWORK_ALLOW_HTTP_CONNECTIONS = TRUE
 +  DEFINE NETWORK_PXE_BOOT               = FALSE
 +  DEFINE NETWORK_ENABLE                 = FALSE
-+  DEFINE NETWORK_RTEK_PCI               = FALSE
-+  DEFINE NETWORK_RTEK_USB               = FALSE
-+  DEFINE NETWORK_ASIX_USB3              = FALSE
-+  DEFINE NETWORK_ASIX_USB2              = FALSE
 +  DEFINE NETWORK_SNP_ENABLE             = FALSE
 +  DEFINE NETWORK_IPXE                   = FALSE
 +
@@ -112,10 +120,6 @@
 +  DEFINE NETWORK_ENABLE                 = TRUE
 +  DEFINE NETWORK_DRIVER_ENABLE          = TRUE
 +  DEFINE NETWORK_IP4_ENABLE             = TRUE
-+  DEFINE NETWORK_RTEK_PCI               = TRUE
-+  DEFINE NETWORK_RTEK_USB               = TRUE
-+  DEFINE NETWORK_ASIX_USB3              = TRUE
-+  DEFINE NETWORK_ASIX_USB2              = TRUE
 +  DEFINE NETWORK_SNP_ENABLE             = TRUE
 +!endif
 +
@@ -135,7 +139,7 @@
  [BuildOptions]
    *_*_*_CC_FLAGS                 = -D DISABLE_NEW_DEPRECATED_INTERFACES
  !if $(USE_CBMEM_FOR_CONSOLE) == FALSE
-@@ -190,6 +256,12 @@
+@@ -190,6 +252,12 @@
  !endif
    *_*_*_CC_FLAGS                 = $(APPEND_CC_FLAGS)
  
@@ -148,7 +152,7 @@
  [BuildOptions.AARCH64]
    GCC:*_*_*_CC_FLAGS         = -mstrict-align
    GCC:*_GCC_*_CC_FLAGS         = -mcmodel=tiny
-@@ -202,6 +274,16 @@
+@@ -202,6 +270,16 @@
    CLANGPDB:*_*_*_DLINK_FLAGS = /ALIGN:4096
    MSFT:*_*_*_DLINK_FLAGS     = /ALIGN:4096
  
@@ -165,7 +169,7 @@
  [BuildOptions.IA32.EDKII.DXE_RUNTIME_DRIVER, BuildOptions.X64.EDKII.DXE_RUNTIME_DRIVER]
    GCC:*_*_*_DLINK_FLAGS      = -z common-page-size=0x1000
  
-@@ -224,6 +306,14 @@
+@@ -224,6 +302,14 @@
  
  !include MdePkg/MdeLibs.dsc.inc
  
@@ -180,7 +184,7 @@
  [LibraryClasses]
    GptLib|MdeModulePkg/Library/GptLib/GptLib.inf
  
-@@ -234,6 +324,16 @@
+@@ -234,6 +320,16 @@
    UefiDriverEntryPoint|MdePkg/Library/UefiDriverEntryPoint/UefiDriverEntryPoint.inf
    UefiApplicationEntryPoint|MdePkg/Library/UefiApplicationEntryPoint/UefiApplicationEntryPoint.inf
  
@@ -197,7 +201,7 @@
    #
    # Basic
    #
-@@ -241,6 +341,7 @@
+@@ -241,6 +337,7 @@
    BaseMemoryLib|MdePkg/Library/BaseMemoryLibRepStr/BaseMemoryLibRepStr.inf
    SynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
    PrintLib|MdePkg/Library/BasePrintLib/BasePrintLib.inf
@@ -205,17 +209,18 @@
    CpuLib|MdePkg/Library/BaseCpuLib/BaseCpuLib.inf
    IoLib|MdePkg/Library/BaseIoLibIntrinsic/BaseIoLibIntrinsic.inf
  !if $(PCIE_BASE_SUPPORT) == FALSE
-@@ -256,6 +357,9 @@
+@@ -256,6 +353,10 @@
    PeCoffGetEntryPointLib|MdePkg/Library/BasePeCoffGetEntryPointLib/BasePeCoffGetEntryPointLib.inf
    CacheMaintenanceLib|MdePkg/Library/BaseCacheMaintenanceLib/BaseCacheMaintenanceLib.inf
    SafeIntLib|MdePkg/Library/BaseSafeIntLib/BaseSafeIntLib.inf
 +  BmpSupportLib|MdeModulePkg/Library/BaseBmpSupportLib/BaseBmpSupportLib.inf
 +  BootSplashLib|OuroBiosPkg/Library/BootSplashLib/BootSplashLib.inf
 +  CbfsLib|OuroBiosPkg/Library/CbfsLib/CbfsLib.inf
++  CbfsAssetLib|OuroBiosPkg/Library/CbfsAssetLib/CbfsAssetLib.inf
    DxeHobListLib|UefiPayloadPkg/Library/DxeHobListLib/DxeHobListLib.inf
  !if $(CRYPTO_PROTOCOL_SUPPORT) == TRUE
    BaseCryptLib|CryptoPkg/Library/BaseCryptLibOnProtocolPpi/DxeCryptLib.inf
-@@ -293,16 +397,11 @@
+@@ -293,16 +394,11 @@
    UefiUsbLib|MdePkg/Library/UefiUsbLib/UefiUsbLib.inf
    UefiScsiLib|MdePkg/Library/UefiScsiLib/UefiScsiLib.inf
    OemHookStatusCodeLib|MdeModulePkg/Library/OemHookStatusCodeLibNull/OemHookStatusCodeLibNull.inf
@@ -236,7 +241,7 @@
    # If there are no specific checks to do, null-library suffices
    CapsuleUpdatePolicyLib|FmpDevicePkg/Library/CapsuleUpdatePolicyLibNull/CapsuleUpdatePolicyLibNull.inf
    FmpAuthenticationLib|SecurityPkg/Library/FmpAuthenticationLibPkcs7/FmpAuthenticationLibPkcs7.inf
-@@ -315,6 +414,7 @@
+@@ -315,6 +411,7 @@
    CapsuleLib|MdeModulePkg/Library/DxeCapsuleLibNull/DxeCapsuleLibNull.inf
    !endif
    SecurityManagementLib|MdeModulePkg/Library/DxeSecurityManagementLib/DxeSecurityManagementLib.inf
@@ -244,7 +249,7 @@
    UefiBootManagerLib|MdeModulePkg/Library/UefiBootManagerLib/UefiBootManagerLib.inf
    BootLogoLib|MdeModulePkg/Library/BootLogoLib/BootLogoLib.inf
    CustomizedDisplayLib|MdeModulePkg/Library/CustomizedDisplayLib/CustomizedDisplayLib.inf
-@@ -331,7 +431,10 @@
+@@ -331,7 +428,10 @@
    !endif
    PlatformHookLib|UefiPayloadPkg/Library/PlatformHookLib/PlatformHookLib.inf
  !endif
@@ -256,7 +261,7 @@
    IoApicLib|PcAtChipsetPkg/Library/BaseIoApicLib/BaseIoApicLib.inf
  
    #
-@@ -355,6 +458,7 @@
+@@ -355,6 +455,7 @@
      BlParseLib|UefiPayloadPkg/Library/SblParseLib/SblParseLib.inf
    !endif
  !endif
@@ -264,7 +269,7 @@
  
    DebugLib|MdeModulePkg/Library/PeiDxeDebugLibReportStatusCode/PeiDxeDebugLibReportStatusCode.inf
  !if $(LOCKBOX_SUPPORT) == TRUE
-@@ -365,7 +469,7 @@
+@@ -365,7 +466,7 @@
    FileExplorerLib|MdeModulePkg/Library/FileExplorerLib/FileExplorerLib.inf
  
  !if $(SECURE_BOOT_ENABLE) == TRUE
@@ -273,7 +278,7 @@
    AuthVariableLib|SecurityPkg/Library/AuthVariableLib/AuthVariableLib.inf
    SecureBootVariableLib|SecurityPkg/Library/SecureBootVariableLib/SecureBootVariableLib.inf
    PlatformPKProtectionLib|SecurityPkg/Library/PlatformPKProtectionLibVarPolicy/PlatformPKProtectionLibVarPolicy.inf
-@@ -387,9 +491,18 @@
+@@ -387,9 +488,18 @@
  !if $(VARIABLE_SUPPORT) == "SMMSTORE" || ($(CAPSULE_SUPPORT) && $(BOOTLOADER) == "COREBOOT")
    SmmStoreLib|UefiPayloadPkg/Library/SmmStoreLib/SmmStoreLib.inf
  !endif
@@ -292,7 +297,7 @@
    VariableFlashInfoLib|MdeModulePkg/Library/BaseVariableFlashInfoLib/BaseVariableFlashInfoLib.inf
    CcExitLib|UefiCpuPkg/Library/CcExitLibNull/CcExitLibNull.inf
    AmdSvsmLib|UefiCpuPkg/Library/AmdSvsmLibNull/AmdSvsmLibNull.inf
-@@ -404,7 +517,6 @@
+@@ -404,7 +514,6 @@
  [LibraryClasses.common]
  !if $(BOOTSPLASH_IMAGE)
    SafeIntLib|MdePkg/Library/BaseSafeIntLib/BaseSafeIntLib.inf
@@ -300,7 +305,16 @@
  !endif
    UefiCpuBaseArchSupportLib|UefiCpuPkg/Library/BaseArchSupportLib/BaseArchSupportLib.inf
  
-@@ -424,6 +536,29 @@
+@@ -416,7 +525,7 @@
+   LocalApicLib|UefiCpuPkg/Library/BaseXApicX2ApicLib/BaseXApicX2ApicLib.inf
+   MicrocodeLib|UefiCpuPkg/Library/MicrocodeLib/MicrocodeLib.inf
+   IoApicLib|PcAtChipsetPkg/Library/BaseIoApicLib/BaseIoApicLib.inf
+-!if $(CPU_TIMER_LIB_ENABLE) == TRUE && $(UNIVERSAL_PAYLOAD) == TRUE
++!if $(CPU_TIMER_LIB_ENABLE) == TRUE
+   TimerLib|UefiCpuPkg/Library/CpuTimerLib/BaseCpuTimerLib.inf
+ !else
+   TimerLib|UefiPayloadPkg/Library/AcpiTimerLib/AcpiTimerLib.inf
+@@ -424,6 +533,29 @@
    CpuExceptionHandlerLib|UefiCpuPkg/Library/CpuExceptionHandlerLib/DxeCpuExceptionHandlerLib.inf
    CpuPageTableLib|UefiCpuPkg/Library/CpuPageTableLib/CpuPageTableLib.inf
  
@@ -330,7 +344,7 @@
  [LibraryClasses.AARCH64]
    ArmHvcLib|ArmPkg/Library/ArmHvcLib/ArmHvcLib.inf
    ArmLib|MdePkg/Library/ArmLib/ArmBaseLib.inf
-@@ -500,6 +635,24 @@
+@@ -500,6 +632,24 @@
    PerformanceLib|MdeModulePkg/Library/DxeCorePerformanceLib/DxeCorePerformanceLib.inf
  !endif
  
@@ -355,7 +369,7 @@
  [LibraryClasses.common.DXE_DRIVER]
    PcdLib|MdePkg/Library/DxePcdLib/DxePcdLib.inf
    MemoryAllocationLib|MdePkg/Library/UefiMemoryAllocationLib/UefiMemoryAllocationLib.inf
-@@ -518,11 +671,48 @@
+@@ -518,11 +668,48 @@
    PerformanceLib|MdeModulePkg/Library/DxePerformanceLib/DxePerformanceLib.inf
  !endif
  
@@ -404,7 +418,7 @@
    MemoryAllocationLib|MdePkg/Library/UefiMemoryAllocationLib/UefiMemoryAllocationLib.inf
    ReportStatusCodeLib|MdeModulePkg/Library/RuntimeDxeReportStatusCodeLib/RuntimeDxeReportStatusCodeLib.inf
    VariablePolicyLib|MdeModulePkg/Library/VariablePolicyLib/VariablePolicyLibRuntimeDxe.inf
-@@ -533,6 +723,18 @@
+@@ -533,6 +720,18 @@
    CapsuleLib|MdeModulePkg/Library/DxeCapsuleLibFmp/DxeRuntimeCapsuleLib.inf
  !endif
  
@@ -423,7 +437,7 @@
  [LibraryClasses.common.UEFI_DRIVER,LibraryClasses.common.UEFI_APPLICATION]
    PcdLib|MdePkg/Library/DxePcdLib/DxePcdLib.inf
    MemoryAllocationLib|MdePkg/Library/UefiMemoryAllocationLib/UefiMemoryAllocationLib.inf
-@@ -592,6 +794,19 @@
+@@ -592,6 +791,19 @@
    gEfiMdeModulePkgTokenSpaceGuid.PcdPciDegradeResourceForOptionRom|FALSE
    ## Whether capsules are allowed to persist across reset.
    gEfiMdeModulePkgTokenSpaceGuid.PcdSupportUpdateCapsuleReset|$(CAPSULE_SUPPORT)
@@ -443,7 +457,7 @@
  
  [PcdsFeatureFlag.X64]
    gEfiMdeModulePkgTokenSpaceGuid.PcdDxeIplSwitchToLongMode|TRUE
-@@ -599,9 +814,11 @@
+@@ -599,9 +811,11 @@
  
  [PcdsFixedAtBuild]
    gEfiMdePkgTokenSpaceGuid.PcdHardwareErrorRecordLevel|1
@@ -456,7 +470,7 @@
  !if $(VARIABLE_SUPPORT) == "EMU"
    gEfiMdeModulePkgTokenSpaceGuid.PcdEmuVariableNvModeEnable        |TRUE
  !elseif $(VARIABLE_SUPPORT) == "SPI" || $(VARIABLE_SUPPORT) == "SMMSTORE"
-@@ -613,6 +830,20 @@
+@@ -613,8 +827,26 @@
    gEfiMdeModulePkgTokenSpaceGuid.PcdUse1GPageTable|TRUE
    gUefiPayloadPkgTokenSpaceGuid.PcdHandOffFdtEnable|$(HAND_OFF_FDT_ENABLE)
  
@@ -476,8 +490,14 @@
 +
    gEfiMdeModulePkgTokenSpaceGuid.PcdBootManagerMenuFile|{ 0x21, 0xaa, 0x2c, 0x46, 0x14, 0x76, 0x03, 0x45, 0x83, 0x6e, 0x8a, 0xb6, 0xf4, 0x66, 0x23, 0x31 }
    gUefiPayloadPkgTokenSpaceGuid.PcdPcdDriverFile|{ 0x57, 0x72, 0xcf, 0x80, 0xab, 0x87, 0xf9, 0x47, 0xa3, 0xfe, 0xD5, 0x0B, 0x76, 0xd8, 0x95, 0x41 }
++!if $(BOOTSPLASH_IMAGE)
++  ## Prefer CBFS logo.bmp/bootsplash.bmp; FV/HII remains fallback.
++  gEfiMdeModulePkgTokenSpaceGuid.PcdLogoFileGuid|{ 0x1f, 0xe9, 0xc4, 0xa7, 0x6d, 0x2b, 0x38, 0x4f, 0x9e, 0x15, 0x6c, 0x8a, 0x4d, 0x2e, 0x7b, 0x01 }
++!endif
  
-@@ -626,12 +857,29 @@
+ !if $(SOURCE_DEBUG_ENABLE)
+   gEfiSourceLevelDebugPkgTokenSpaceGuid.PcdDebugLoadImageMethod|0x2
+@@ -626,12 +858,29 @@
  !endif
    gEfiMdeModulePkgTokenSpaceGuid.PcdSdMmcGenericTimeoutValue|$(SD_MMC_TIMEOUT)
  
@@ -507,7 +527,7 @@
  
  !if $(CRYPTO_PROTOCOL_SUPPORT) == TRUE
  !if $(CRYPTO_DRIVER_EXTERNAL_SUPPORT) == FALSE
-@@ -669,6 +917,14 @@
+@@ -669,6 +918,14 @@
    ## Whether allows PCI RB to allocate DMA memory above 4GB
    gUefiPayloadPkgTokenSpaceGuid.PcdPciAllocateMemoryAbove4GB|FALSE
  
@@ -522,7 +542,7 @@
  [PcdsFixedAtBuild.AARCH64]
    # System Memory Base -- fixed at 0x4000_0000
    gArmTokenSpaceGuid.PcdSystemMemoryBase|0x40000000
-@@ -714,9 +970,14 @@
+@@ -714,9 +971,14 @@
    gUefiPayloadPkgTokenSpaceGuid.PcdUseUniversalPayloadSerialPort|FALSE
  
  [PcdsPatchableInModule.IA32, PcdsPatchableInModule.X64]
@@ -538,7 +558,7 @@
    gUefiPayloadPkgTokenSpaceGuid.SizeOfIoSpace|16
    gUefiPayloadPkgTokenSpaceGuid.PcdFDTPageSize|8
    #
-@@ -786,6 +1047,15 @@
+@@ -786,6 +1048,15 @@
    gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|L"Timeout"|gEfiGlobalVariableGuid|0x0|$(PLATFORM_BOOT_TIMEOUT)
  
  [PcdsDynamicExDefault]
@@ -554,7 +574,7 @@
    gEfiMdePkgTokenSpaceGuid.PcdDefaultTerminalType|$(DEFAULT_TERMINAL_TYPE)
    gEfiMdeModulePkgTokenSpaceGuid.PcdAriSupport|TRUE
    gEfiMdeModulePkgTokenSpaceGuid.PcdSrIovSupport|TRUE
-@@ -833,6 +1103,9 @@
+@@ -833,6 +1104,9 @@
  
    gEfiMdeModulePkgTokenSpaceGuid.PcdConOutRow|31
    gEfiMdeModulePkgTokenSpaceGuid.PcdConOutColumn|100
@@ -564,7 +584,7 @@
    gEfiMdePkgTokenSpaceGuid.PcdPciExpressBaseAddress|0
    gEfiMdePkgTokenSpaceGuid.PcdPciExpressBaseSize|0
    gEfiMdeModulePkgTokenSpaceGuid.PcdGhcbBase|0
-@@ -840,6 +1113,21 @@
+@@ -840,6 +1114,21 @@
    gUefiCpuPkgTokenSpaceGuid.PcdSevEsIsEnabled|0
    gEfiMdeModulePkgTokenSpaceGuid.PcdPciDisableBusEnumeration|TRUE
  
@@ -586,13 +606,20 @@
  [PcdsDynamicExDefault.IA32, PcdsDynamicExDefault.X64]
    gPcAtChipsetPkgTokenSpaceGuid.PcdRtcIndexRegister|$(RTC_INDEX_REGISTER)
    gPcAtChipsetPkgTokenSpaceGuid.PcdRtcTargetRegister|$(RTC_TARGET_REGISTER)
-@@ -965,27 +1253,49 @@
+@@ -965,27 +1254,56 @@
        <LibraryClasses>
  !if $(SECURE_BOOT_ENABLE) == TRUE
        NULL|SecurityPkg/Library/DxeImageVerificationLib/DxeImageVerificationLib.inf
 +!endif
 +!if $(CSMWRAP) == TRUE
 +      NULL|OuroBiosPkg/Library/CsmWrapSecureBootLib/CsmWrapSecureBootLib.inf
++!endif
++!if $(VARIABLE_SUPPORT) == "SMMSTORE" || ($(CAPSULE_SUPPORT) && $(BOOTLOADER) == "COREBOOT")
++      #
++      # After DxeImageVerificationLib: an image that Secure Boot refuses arms
++      # nothing
++      #
++      NULL|OuroBiosPkg/Library/ThirdPartyImageLockLib/ThirdPartyImageLockLib.inf
  !endif
    }
  !endif
@@ -638,7 +665,7 @@
    FmpDevicePkg/FmpDxe/FmpDxe.inf {
      <Defines>
        # FmpDxe interprets its FILE_GUID as firmware GUID.  This allows including
-@@ -998,16 +1308,21 @@
+@@ -998,16 +1316,21 @@
        #
        # See BaseTools/Source/Python/Pkcs7Sign/Readme.md for more details on such
        # PCDs and include files.
@@ -663,7 +690,7 @@
  !endif
  
  
-@@ -1042,11 +1357,27 @@
+@@ -1042,11 +1365,31 @@
  !endif
    MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
    MdeModulePkg/Universal/SetupBrowserDxe/SetupBrowserDxe.inf
@@ -678,6 +705,10 @@
 +  OuroBiosPkg/PlatformHstiDxe/PlatformHstiDxe.inf
 +!if $(BOOTSPLASH_IMAGE)
 +  OuroBiosPkg/BootSplashConfigDxe/BootSplashConfigDxe.inf
++  OuroBiosPkg/CbfsPayloadAssetsDxe/CbfsPayloadAssetsDxe.inf {
++    <LibraryClasses>
++      NULL|MdeModulePkg/Library/LzmaCustomDecompressLib/LzmaCustomDecompressLib.inf
++  }
 +!endif
 +!endif
 +  OuroBiosPkg/TimeDateSettingsDxe/TimeDateSettingsDxe.inf
@@ -691,7 +722,7 @@
  
    #
    # SMBIOS Support
-@@ -1085,6 +1416,11 @@
+@@ -1085,6 +1428,11 @@
    MdeModulePkg/Bus/Ata/AtaAtapiPassThru/AtaAtapiPassThru.inf
    MdeModulePkg/Bus/Scsi/ScsiBusDxe/ScsiBusDxe.inf
    MdeModulePkg/Bus/Scsi/ScsiDiskDxe/ScsiDiskDxe.inf
@@ -703,7 +734,7 @@
  !if $(NVME_ENABLE) == TRUE
    MdeModulePkg/Bus/Pci/NvmExpressDxe/NvmExpressDxe.inf
  !endif
-@@ -1111,13 +1447,19 @@
+@@ -1111,13 +1459,19 @@
    #
    # Usb Support
    #
@@ -723,7 +754,7 @@
  
    #
    # ISA Support
-@@ -1144,7 +1486,15 @@
+@@ -1144,7 +1498,15 @@
  !if $(DISABLE_SERIAL_TERMINAL) == FALSE
    MdeModulePkg/Universal/Console/TerminalDxe/TerminalDxe.inf
  !endif
@@ -739,7 +770,7 @@
  !if $(PERFORMANCE_MEASUREMENT_ENABLE)
    MdeModulePkg/Universal/Acpi/FirmwarePerformanceDataTableDxe/FirmwarePerformanceDxe.inf
  !endif
-@@ -1175,6 +1525,8 @@
+@@ -1175,6 +1537,8 @@
        NULL|MdeModulePkg/Library/VarCheckUefiLib/VarCheckUefiLib.inf
        NULL|EmbeddedPkg/Library/NvVarStoreFormattedLib/NvVarStoreFormattedLib.inf
    }
@@ -748,7 +779,7 @@
  !elseif $(VARIABLE_SUPPORT) == "SPI"
    MdeModulePkg/Universal/Variable/RuntimeDxe/VariableSmm.inf {
      <LibraryClasses>
-@@ -1200,6 +1552,46 @@
+@@ -1200,6 +1564,46 @@
        TlsLib|CryptoPkg/Library/TlsLib/TlsLib.inf
    }
  !endif
@@ -795,7 +826,7 @@
  !endif
  
  [Components.X64]
-@@ -1282,7 +1674,6 @@
+@@ -1282,7 +1686,6 @@
    DevicePathLib|MdePkg/Library/UefiDevicePathLib/UefiDevicePathLib.inf
    FileHandleLib|MdePkg/Library/UefiFileHandleLib/UefiFileHandleLib.inf
    ShellLib|ShellPkg/Library/UefiShellLib/UefiShellLib.inf

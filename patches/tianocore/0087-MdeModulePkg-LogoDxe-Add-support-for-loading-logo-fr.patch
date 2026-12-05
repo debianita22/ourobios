@@ -1,0 +1,586 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Thamballi Sreelalitha <sreelali@qti.qualcomm.com>
+Date: Thu, 22 Oct 2026 01:25:30 +0530
+Subject: [PATCH] MdeModulePkg/LogoDxe: Add support for loading logo from FV
+
+[ouroBIOS: commit b874c8261904 of MrChromebox's edk2, as it is]
+
+Add support for loading logos from FREEFORM FFS files identified by
+PcdLogoFileGuid. When the PCD is zero or invalid, preserve the
+existing HII-based logo loading path.
+
+When the PCD is valid non-zero, select the logo from the corresponding RAW
+FFS file in the firmware volume, including compressed and uncompressed
+section layouts.
+
+Key Difference
+ - LogoDxe: HII fallback always works (embedded logo available)
+ - LogoFfsDxe: HII fallback returns EFI_NOT_FOUND (no embedded logo)
+
+Update LogoDxe file descriptions, copyright notices, include ordering,
+and INF annotations. Consolidate module includes into single shared
+header.
+
+Signed-off-by: Thamballi Sreelalitha <sreelali@qti.qualcomm.com>
+---
+diff --git a/MdeModulePkg/Logo/Logo.c b/MdeModulePkg/Logo/Logo.c
+index 73546b32f403179f97c654fa6ca56b44d4dd63cb..99a27597ce94aaeb173bc9b43b613b7c2906b5b4 100644
+--- a/MdeModulePkg/Logo/Logo.c
++++ b/MdeModulePkg/Logo/Logo.c
+@@ -2,18 +2,11 @@
+   Logo DXE Driver, install Edkii Platform Logo protocol.
+ 
+ Copyright (c) 2016 - 2017, Intel Corporation. All rights reserved.<BR>
++Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries. All rights reserved.<BR>
+ SPDX-License-Identifier: BSD-2-Clause-Patent
+ 
+ **/
+-#include <Uefi.h>
+-#include <Protocol/HiiDatabase.h>
+-#include <Protocol/GraphicsOutput.h>
+-#include <Protocol/HiiImageEx.h>
+-#include <Protocol/PlatformLogo.h>
+-#include <Protocol/HiiPackageList.h>
+-#include <Library/UefiBootServicesTableLib.h>
+-#include <Library/DebugLib.h>
+-#include <Library/PcdLib.h>
++#include "Logo.h"
+ 
+ typedef struct {
+   EFI_IMAGE_ID                             ImageId;
+@@ -22,20 +15,108 @@ typedef struct {
+   INTN                                     OffsetY;
+ } LOGO_ENTRY;
+ 
+-EFI_HII_IMAGE_EX_PROTOCOL  *mHiiImageEx;
+-EFI_HII_HANDLE             mHiiHandle;
+-LOGO_ENTRY                 mLogos[] = {
++static VOID   *mCachedBmpImage    = NULL;
++static UINTN  mCachedBmpImageSize = 0;
++
++static EFI_HII_IMAGE_EX_PROTOCOL  *mHiiImageEx = NULL;
++static EFI_HII_HANDLE             mHiiHandle   = NULL;
++
++LOGO_ENTRY  mLogos[] = {
+   {
+-    IMAGE_TOKEN (IMG_LOGO),
++    0,  ///< ImageId set at runtime based on PcdLogoFileGuid
+     EdkiiPlatformLogoDisplayAttributeCenter,
+     0,
+     0
+   }
+ };
+ 
++/**
++  Load logo image from cached BMP and convert to GOP BLT format.
++
++  Uses the BMP buffer cached at entry point and converts it to a GOP BLT buffer.
++
++  @param[out] Image  Image structure to populate with converted BMP data.
++
++  @retval EFI_SUCCESS           Logo image converted successfully.
++  @retval EFI_INVALID_PARAMETER Image parameter is NULL.
++  @retval EFI_NOT_FOUND         Cached BMP image not available.
++  @retval EFI_UNSUPPORTED       BMP format not supported or conversion produced invalid output.
++  @retval EFI_OUT_OF_RESOURCES  Memory allocation failed.
++  @retval Others                Error returned by underlying services.
++**/
++static
++EFI_STATUS
++GetFfsImage (
++  OUT EFI_IMAGE_INPUT  *Image
++  )
++{
++  EFI_STATUS                     Status;
++  EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *GopBlt;
++  UINTN                          GopBltSize;
++  UINTN                          PixelHeight;
++  UINTN                          PixelWidth;
++
++  if (Image == NULL) {
++    return EFI_INVALID_PARAMETER;
++  }
++
++  if ((mCachedBmpImage == NULL) || (mCachedBmpImageSize == 0)) {
++    return EFI_NOT_FOUND;
++  }
++
++  GopBlt     = NULL;
++  GopBltSize = 0;
++
++  Status = TranslateBmpToGopBlt (
++             mCachedBmpImage,
++             mCachedBmpImageSize,
++             &GopBlt,
++             &GopBltSize,
++             &PixelHeight,
++             &PixelWidth
++             );
++
++  if (EFI_ERROR (Status)) {
++    if (GopBlt != NULL) {
++      FreePool (GopBlt);
++    }
++
++    return Status;
++  }
++
++  if ((GopBlt == NULL) || (GopBltSize == 0)) {
++    if (GopBlt != NULL) {
++      FreePool (GopBlt);
++    }
++
++    return EFI_UNSUPPORTED;
++  }
++
++  if ((PixelWidth == 0) ||
++      (PixelHeight == 0) ||
++      (PixelWidth > MAX_UINT16) ||
++      (PixelHeight > MAX_UINT16))
++  {
++    FreePool (GopBlt);
++    return EFI_UNSUPPORTED;
++  }
++
++  Image->Flags  = 0;
++  Image->Width  = (UINT16)PixelWidth;
++  Image->Height = (UINT16)PixelHeight;
++  Image->Bitmap = GopBlt;
++
++  return EFI_SUCCESS;
++}
++
+ /**
+   Load a platform logo image and return its data and attributes.
+ 
++  This function retrieves logo images based on PcdLogoFileGuid:
++  - If PcdLogoFileGuid is non-zero, the logo is loaded from a firmware volume.
++  - If PcdLogoFileGuid is zero (default), the logo is loaded from the embedded
++    HII database.
++
+   @param This              The pointer to this protocol instance.
+   @param Instance          The visible image instance is found.
+   @param Image             Points to the image.
+@@ -45,6 +126,7 @@ LOGO_ENTRY                 mLogos[] = {
+ 
+   @retval EFI_SUCCESS      The image was fetched successfully.
+   @retval EFI_NOT_FOUND    The specified image could not be found.
++  @retval EFI_NOT_READY    The logo source is not initialized.
+ **/
+ EFI_STATUS
+ EFIAPI
+@@ -57,7 +139,8 @@ GetImage (
+   OUT INTN                                   *OffsetY
+   )
+ {
+-  UINT32  Current;
++  EFI_STATUS  Status;
++  UINT32      Current;
+ 
+   if ((Instance == NULL) || (Image == NULL) ||
+       (Attribute == NULL) || (OffsetX == NULL) || (OffsetY == NULL))
+@@ -78,7 +161,32 @@ GetImage (
+   *Attribute = mLogos[Current].Attribute;
+   *OffsetX   = mLogos[Current].OffsetX;
+   *OffsetY   = mLogos[Current].OffsetY;
+-  return mHiiImageEx->GetImageEx (mHiiImageEx, mHiiHandle, mLogos[Current].ImageId, Image);
++
++  if (mCachedBmpImage != NULL) {
++    Status = GetFfsImage (Image);
++    if (EFI_ERROR (Status)) {
++      DEBUG ((DEBUG_ERROR, "LogoDxe: failed to get FFS logo image: %r\n", Status));
++    }
++
++    return Status;
++  }
++
++  if ((mHiiImageEx == NULL) || (mHiiHandle == NULL)) {
++    DEBUG ((DEBUG_ERROR, "LogoDxe: HII logo source is not ready\n"));
++    return EFI_NOT_READY;
++  }
++
++  Image->Flags  = 0;
++  Image->Width  = 0;
++  Image->Height = 0;
++  Image->Bitmap = NULL;
++
++  return mHiiImageEx->GetImageEx (
++                        mHiiImageEx,
++                        mHiiHandle,
++                        mLogos[Current].ImageId,
++                        Image
++                        );
+ }
+ 
+ EDKII_PLATFORM_LOGO_PROTOCOL  mPlatformLogo = {
+@@ -105,9 +213,38 @@ InitializeLogo (
+   )
+ {
+   EFI_STATUS                   Status;
++  EFI_HANDLE                   Handle;
+   EFI_HII_PACKAGE_LIST_HEADER  *PackageList;
+   EFI_HII_DATABASE_PROTOCOL    *HiiDatabase;
+-  EFI_HANDLE                   Handle;
++  CONST EFI_GUID               *LogoFileGuid;
++
++  LogoFileGuid = (CONST EFI_GUID *)PcdGetPtr (PcdLogoFileGuid);
++  if ((LogoFileGuid == NULL) || (PcdGetSize (PcdLogoFileGuid) != sizeof (EFI_GUID))) {
++    DEBUG ((DEBUG_WARN, "LogoDxe: PcdLogoFileGuid is invalid or zero , falling back to HII logo\n"));
++    LogoFileGuid = NULL;
++  }
++
++  if ((LogoFileGuid != NULL) && !IsZeroGuid (LogoFileGuid)) {
++    Status = GetSectionFromAnyFv (
++               LogoFileGuid,
++               EFI_SECTION_RAW,
++               0,
++               &mCachedBmpImage,
++               &mCachedBmpImageSize
++               );
++    if (!EFI_ERROR (Status) && (mCachedBmpImage != NULL) && (mCachedBmpImageSize > 0)) {
++      DEBUG ((DEBUG_INFO, "LogoDxe: FFS logo found, will use on-demand conversion\n"));
++      goto InstallProtocol;
++    }
++
++    if (mCachedBmpImage != NULL) {
++      FreePool (mCachedBmpImage);
++      mCachedBmpImage = NULL;
++    }
++
++    mCachedBmpImageSize = 0;
++    DEBUG ((DEBUG_ERROR, "LogoDxe: FFS logo not found, attempting HII logo as fallback\n"));
++  }
+ 
+   Status = gBS->LocateProtocol (
+                   &gEfiHiiDatabaseProtocolGuid,
+@@ -122,7 +259,6 @@ InitializeLogo (
+                   (VOID **)&mHiiImageEx
+                   );
+   ASSERT_EFI_ERROR (Status);
+-
+   //
+   // Retrieve HII package list from ImageHandle
+   //
+@@ -148,15 +284,27 @@ InitializeLogo (
+                           NULL,
+                           &mHiiHandle
+                           );
+-  if (!EFI_ERROR (Status)) {
+-    Handle = NULL;
+-    Status = gBS->InstallMultipleProtocolInterfaces (
+-                    &Handle,
+-                    &gEdkiiPlatformLogoProtocolGuid,
+-                    &mPlatformLogo,
+-                    NULL
+-                    );
++
++  if (EFI_ERROR (Status)) {
++    return Status;
++  }
++
++  //
++  // Set ImageId for HII mode
++  //
++  mLogos[0].ImageId = GetLogoImageId ();
++
++  if (mLogos[0].ImageId == 0) {
++    DEBUG ((DEBUG_ERROR, "LogoDxe: No valid logo image ID found\n"));
++    return EFI_NOT_FOUND;
+   }
+ 
+-  return Status;
++InstallProtocol:
++  Handle = NULL;
++  return gBS->InstallMultipleProtocolInterfaces (
++                &Handle,
++                &gEdkiiPlatformLogoProtocolGuid,
++                &mPlatformLogo,
++                NULL
++                );
+ }
+diff --git a/MdeModulePkg/Logo/Logo.h b/MdeModulePkg/Logo/Logo.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..65d8b507be9f1820f6fc4d9bef7aa2e3ebfb4c7d
+--- /dev/null
++++ b/MdeModulePkg/Logo/Logo.h
+@@ -0,0 +1,41 @@
++/** @file
++  Consolidated header file for Logo DXE Driver.
++
++  Provides headers and platform-specific logo image ID based on build configuration and
++  manages logo display through the Edkii Platform Logo protocol.
++
++  Copyright (c) 2016 - 2017, Intel Corporation. All rights reserved.<BR>
++  Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries. All rights reserved.<BR>
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++
++**/
++
++#pragma once
++
++#include <Uefi.h>
++#include <Protocol/GraphicsOutput.h>
++#include <Protocol/HiiDatabase.h>
++#include <Protocol/HiiImageEx.h>
++#include <Protocol/HiiPackageList.h>
++#include <Protocol/PlatformLogo.h>
++#include <Library/BaseMemoryLib.h>
++#include <Library/BmpSupportLib.h>
++#include <Library/DebugLib.h>
++#include <Library/DxeServicesLib.h>
++#include <Library/MemoryAllocationLib.h>
++#include <Library/PcdLib.h>
++#include <Library/UefiBootServicesTableLib.h>
++
++/**
++  Get the logo image ID for the current build configuration.
++
++  Returns the HII image ID for embedded logo (HII mode) or 0 for FFS mode.
++
++  @retval IMAGE_TOKEN(IMG_LOGO)  HII embedded logo image ID (LogoDxe variant).
++  @retval 0                      No HII logo (LogoFfsDxe variant).
++
++**/
++EFI_IMAGE_ID
++GetLogoImageId (
++  VOID
++  );
+diff --git a/MdeModulePkg/Logo/LogoDxe.inf b/MdeModulePkg/Logo/LogoDxe.inf
+index c5c8ad0bcf39bff9e6cdb937e97bf95203a4ea0e..289e643421e7fe2080da5cbe958b262faf88a15a 100644
+--- a/MdeModulePkg/Logo/LogoDxe.inf
++++ b/MdeModulePkg/Logo/LogoDxe.inf
+@@ -1,8 +1,13 @@
+ ## @file
+-#  The default logo bitmap picture shown on setup screen.
++#  Logo DXE Driver for HII-based logo loading with FV fallback support.
+ #
+-#  Copyright (c) 2016 - 2017, Intel Corporation. All rights reserved.<BR>
++#  This driver installs the Edkii Platform Logo protocol. When PcdLogoFileGuid
++#  is non-zero, it attempts to load logo from the specified firmware volume file.
++#  If FV load fails or PcdLogoFileGuid is zero, it falls back to the embedded
++#  HII logo resources.
+ #
++#  Copyright (c) 2016 - 2017, Intel Corporation. All rights reserved.<BR>
++#  Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries. All rights reserved.<BR>
+ #  SPDX-License-Identifier: BSD-2-Clause-Patent
+ #
+ #
+@@ -15,7 +20,6 @@
+   FILE_GUID                      = F74D20EE-37E7-48FC-97F7-9B1047749C69
+   MODULE_TYPE                    = DXE_DRIVER
+   VERSION_STRING                 = 1.0
+-
+   ENTRY_POINT                    = InitializeLogo
+ #
+ #  This flag specifies whether HII resource section is generated into PE image.
+@@ -32,24 +36,30 @@
+   Logo.bmp
+   Logo.c
+   Logo.idf
++  Logo.h
++  LogoImageId.c
+ 
+ [Packages]
+   MdeModulePkg/MdeModulePkg.dec
+   MdePkg/MdePkg.dec
+ 
+ [LibraryClasses]
+-  UefiBootServicesTableLib
+-  UefiDriverEntryPoint
++  BmpSupportLib
+   DebugLib
++  DxeServicesLib
++  MemoryAllocationLib
+   PcdLib
++  UefiBootServicesTableLib
++  UefiDriverEntryPoint
+ 
+ [Protocols]
+   gEfiHiiDatabaseProtocolGuid        ## CONSUMES
+   gEfiHiiImageExProtocolGuid         ## CONSUMES
+-  gEfiHiiPackageListProtocolGuid     ## PRODUCES CONSUMES
++  gEfiHiiPackageListProtocolGuid     ## CONSUMES
+   gEdkiiPlatformLogoProtocolGuid     ## PRODUCES
+ 
+ [Pcd]
++  gEfiMdeModulePkgTokenSpaceGuid.PcdLogoFileGuid ## CONSUMES
+   gEfiMdeModulePkgTokenSpaceGuid.PcdFollowBGRTSpecification ## CONSUMES
+ 
+ [Depex]
+diff --git a/MdeModulePkg/Logo/LogoFfsDxe.inf b/MdeModulePkg/Logo/LogoFfsDxe.inf
+new file mode 100644
+index 0000000000000000000000000000000000000000..9621726551c8e72ce2c33838a22a53e0b86bee47
+--- /dev/null
++++ b/MdeModulePkg/Logo/LogoFfsDxe.inf
+@@ -0,0 +1,56 @@
++## @file
++#  Logo DXE Driver for FFS-based custom logo loading.
++#
++#  This driver installs the Edkii Platform Logo protocol configured to load
++#  logo from a firmware volume file specified by PcdLogoFileGuid. This variant
++#  excludes the embedded HII logo resources (Logo.bmp and Logo.idf) to reduce
++#  binary size when using FFS-based custom logos. No fallback to HII logo is
++#  available in this variant.
++#
++#  Copyright (c) 2016 - 2017, Intel Corporation. All rights reserved.<BR>
++#  Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries. All rights reserved.<BR>
++#  SPDX-License-Identifier: BSD-2-Clause-Patent
++#
++##
++
++[Defines]
++  INF_VERSION                    = 0x0001001B
++  BASE_NAME                      = LogoDxeFfs
++  MODULE_UNI_FILE                = LogoDxe.uni
++  FILE_GUID                      = 2C2D8E4A-6C5D-4B5A-9A5F-6F7E8D9C0B1A
++  MODULE_TYPE                    = DXE_DRIVER
++  VERSION_STRING                 = 1.0
++  ENTRY_POINT                    = InitializeLogo
++
++[Sources]
++  Logo.c
++  Logo.h
++  LogoImageIdNull.c
++
++[Packages]
++  MdeModulePkg/MdeModulePkg.dec
++  MdePkg/MdePkg.dec
++
++[LibraryClasses]
++  BmpSupportLib
++  DebugLib
++  DxeServicesLib
++  MemoryAllocationLib
++  PcdLib
++  UefiBootServicesTableLib
++  UefiDriverEntryPoint
++
++[Pcd]
++  gEfiMdeModulePkgTokenSpaceGuid.PcdLogoFileGuid ## CONSUMES
++
++[Protocols]
++  gEfiHiiDatabaseProtocolGuid        ## CONSUMES
++  gEfiHiiImageExProtocolGuid         ## CONSUMES
++  gEfiHiiPackageListProtocolGuid     ## CONSUMES
++  gEdkiiPlatformLogoProtocolGuid     ## PRODUCES
++
++[Depex]
++  TRUE
++
++[UserExtensions.TianoCore."ExtraFiles"]
++  LogoDxeExtra.uni
+diff --git a/MdeModulePkg/Logo/LogoImageId.c b/MdeModulePkg/Logo/LogoImageId.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..131009675780350653fd9f869b36d689b6832a6c
+--- /dev/null
++++ b/MdeModulePkg/Logo/LogoImageId.c
+@@ -0,0 +1,28 @@
++/** @file
++  Logo Image ID retrieval - HII variant.
++
++  Returns the embedded HII logo image ID for LogoDxe.
++
++  Copyright (c) 2016 - 2017, Intel Corporation. All rights reserved.<BR>
++  Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries. All rights reserved.<BR>
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++
++**/
++
++#include "Logo.h"
++
++/**
++  Get the logo image ID for the current build configuration.
++
++  Returns the HII image ID for embedded logo (HII mode).
++
++  @retval IMAGE_TOKEN(IMG_LOGO)  HII embedded logo image ID.
++
++**/
++EFI_IMAGE_ID
++GetLogoImageId (
++  VOID
++  )
++{
++  return IMAGE_TOKEN (IMG_LOGO);
++}
+diff --git a/MdeModulePkg/Logo/LogoImageIdNull.c b/MdeModulePkg/Logo/LogoImageIdNull.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..c3261d69963738f8e35f9911522229229b6eb052
+--- /dev/null
++++ b/MdeModulePkg/Logo/LogoImageIdNull.c
+@@ -0,0 +1,28 @@
++/** @file
++  Logo Image ID retrieval - FFS variant.
++
++  Returns 0 (no HII logo) for LogoFfsDxe when using FFS-based custom logos.
++
++  Copyright (c) 2016 - 2017, Intel Corporation. All rights reserved.<BR>
++  Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries. All rights reserved.<BR>
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++
++**/
++
++#include "Logo.h"
++
++/**
++  Get the logo image ID for the current build configuration.
++
++  Returns 0 (no HII logo) for FFS mode.
++
++  @retval 0  No HII logo (FFS mode).
++
++**/
++EFI_IMAGE_ID
++GetLogoImageId (
++  VOID
++  )
++{
++  return 0;
++}
+diff --git a/MdeModulePkg/MdeModulePkg.dec b/MdeModulePkg/MdeModulePkg.dec
+index c856616dba14be3a106c00dfd9efc79b3f153bba..a9f8fc2a5e3306a87dbb29b50172ad89a3dbbce1 100644
+--- a/MdeModulePkg/MdeModulePkg.dec
++++ b/MdeModulePkg/MdeModulePkg.dec
+@@ -2402,6 +2402,13 @@
+   # @Prompt PCI CRS timeout in seconds.
+   gEfiMdeModulePkgTokenSpaceGuid.PcdPciCrsTimeoutSeconds|0|UINT32|0x1000002B
+ 
++  ## GUID of the FFS file containing the BMP logo used by LogoDxe.
++  #  When set to all zeros (default), LogoDxe uses the embedded HII logo.
++  #  When set to a non-zero GUID, LogoDxe loads the logo from the specified
++  #  FFS file in the firmware volume.<BR><BR>
++  # @Prompt Logo FFS file GUID.
++  gEfiMdeModulePkgTokenSpaceGuid.PcdLogoFileGuid|{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}|VOID*|0x1000002C
++
+   ## This PCD sets the position of the Boot Logo.
+   #   TRUE  - The Logo is positioned according to the BGRT specification.
+   #   FALSE - The logo is positioned in the center of the screen.
+diff --git a/MdeModulePkg/MdeModulePkg.dsc b/MdeModulePkg/MdeModulePkg.dsc
+index 177703211d92a2e6f9697e00fcb8ecfb64cb8ba2..553d557006795d2230b8a8cc3a18d37241d6e0e5 100644
+--- a/MdeModulePkg/MdeModulePkg.dsc
++++ b/MdeModulePkg/MdeModulePkg.dsc
+@@ -215,6 +215,7 @@
+   MdeModulePkg/Library/UefiSortLib/UefiSortLib.inf
+   MdeModulePkg/Logo/Logo.inf
+   MdeModulePkg/Logo/LogoDxe.inf
++  MdeModulePkg/Logo/LogoFfsDxe.inf
+   MdeModulePkg/Library/BaseSortLib/BaseSortLib.inf
+   MdeModulePkg/Library/GptLib/GptLib.inf
+   MdeModulePkg/Library/BootDiscoveryPolicyUiLib/BootDiscoveryPolicyUiLib.inf
+diff --git a/MdeModulePkg/MdeModulePkg.uni b/MdeModulePkg/MdeModulePkg.uni
+index ac850bdbd7d868c29ef77b43b743a952fffbe45e..ba70ee1e74bd0270ef18d05a117e165860431706 100644
+--- a/MdeModulePkg/MdeModulePkg.uni
++++ b/MdeModulePkg/MdeModulePkg.uni
+@@ -1362,6 +1362,12 @@
+                                                                                              "Decimal value 'n' is interpreted as 2^(n+20), which means 0=>1MB, 1=>2MB, 2=>4MB, 3=>8MB, etc.<BR>\n"
+                                                                                              "Maximum reasonable size to set is half of processor address with, i.e. address width - 1.<BR>\n"
+ 
++#string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdLogoFileGuid_PROMPT #language en-US "Logo File GUID"
++
++#string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdLogoFileGuid_HELP   #language en-US "Specifies the GUID of the logo file to be loaded from firmware volume.<BR><BR>\n"
++                                                                                   "If set to zero GUID (default), the embedded HII logo is used.<BR>\n"
++                                                                                   "If set to a non-zero GUID, the logo is loaded from the firmware volume file with the specified GUID.<BR>"
++
+ #string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdFollowBGRTSpecification_PROMPT #language en-US "The position of the Boot Logo"
+ 
+ #string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdFollowBGRTSpecification_HELP   #language en-US "Sets the position of the Logo. When set to true, the Logo is positioned according to the"

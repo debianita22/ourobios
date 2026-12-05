@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Domenico D'Arrigo <d.darrigo@outlook.it>
+Date: Sat, 10 Oct 2026 23:58:04 +0200
+Subject: [PATCH] drivers/smmstore: Take a command before the full flash
+ decision as no
+
+The SMI handler serves the whole flash once the firmware has asked for
+it with SMMSTORE_CMD_USE_FULL_FLASH, and the firmware asks, for or
+against, when it boots the payload, and against on S3 resume before it
+jumps to the OS. The handler is loaded again on every boot with the
+decision pending, and until the firmware decides, the first caller to
+send a nonzero USE_FULL_FLASH would turn the full flash writes on.
+
+Take any other command that arrives before the decision as the decision
+against: the firmware always decides first, so such a command is from
+the payload or the OS, and a later request for the full flash by
+anybody fails.
+
+This was "Decide the full flash access on S3 resume too", which also
+called enable_capsule_smi() at BS_OS_RESUME. Since
+commit 68c85994dd0c ("drivers/efi: Revoke full-flash access on S3 resume")
+coreboot revokes the access there, so only the rule above is left. The
+test below was run with the whole earlier patch.
+
+TEST=QEMU q35 with the DEBUG payload and with the payload of the v1.2.1
+build of ouroBIOS: capsules applied and refused as before, no capsule or
+a divergent OsIndications booting on. The command sent by the OS after
+an S3 resume has no recorded test.
+
+Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
+---
+ Documentation/drivers/smmstore.md | 3 +++
+ src/drivers/smmstore/store.c      | 7 +++++++
+ 2 files changed, 10 insertions(+)
+
+diff --git a/Documentation/drivers/smmstore.md b/Documentation/drivers/smmstore.md
+index 2bde84df92..4c2473312e 100644
+--- a/Documentation/drivers/smmstore.md
++++ b/Documentation/drivers/smmstore.md
+@@ -249,6 +249,9 @@ once disabled, access cannot be enabled again until the next boot.
+ 
+ The firmware disables full flash access before returning to the OS on S3
+ resume. A runtime caller can also disable access, but cannot re-enable it.
++Any other command that arrives before the initial state is set also sets
++it, to disabled: the firmware always sets it first, so such a command can
++only come from the payload or the OS.
+ 
+ The assumption is that if capsule updates are enabled at build time and
+ whole flash access is enabled at runtime, a UEFI payload (highly likely
+diff --git a/src/drivers/smmstore/store.c b/src/drivers/smmstore/store.c
+index 4ea16c4332..76bd9be686 100644
+--- a/src/drivers/smmstore/store.c
++++ b/src/drivers/smmstore/store.c
+@@ -35,6 +35,13 @@ int smmstore_preprocess_cmd(uint8_t *cmd, void *param)
+ 			return 1;
+ 		}
+ 
++		/*
++		 * Any other command before the decision seals it: the firmware
++		 * decides before the payload and the OS run, so this one is theirs.
++		 */
++		if (has_capsules == -1)
++			has_capsules = 0;
++
+ 		if (has_capsules == 1 && *cmd & SMMSTORE_CMD_USE_FULL_FLASH) {
+ 			smmstore_use_full_flash = 1;
+ 			*cmd &= ~SMMSTORE_CMD_USE_FULL_FLASH;
+-- 
+2.43.0
+

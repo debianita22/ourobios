@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Domenico D'Arrigo <d.darrigo@outlook.it>
+Date: Fri, 4 Dec 2026 20:30:12 +0100
+Subject: [PATCH] soc/intel/common/graphics: Expose an IGD option ROM only with
+ a VGA BIOS
+
+Since commit ebe7d19c7481 ("soc/intel/common: Expose IGD option ROM
+through ACPI _ROM") the SSDT callback of the IGD calls pci_rom_ssdt()
+for every IGD. The IGD has no expansion ROM BAR, so its option ROM can
+only be a VGA BIOS in CBFS. A board without one, which brings up the
+display with libgfxinit or the FSP GOP, gets two warnings at every
+boot, the CBFS lookup of the pciVVVV,DDDD.rom file and "Missing PCI
+Option ROM", and no _ROM.
+
+Call pci_rom_ssdt() only with VGA_BIOS, the option that adds such a
+file. With a VGA BIOS nothing changes.
+
+TEST=Build of the Lenovo ThinkCentre M920x (libgfxinit, no VGA BIOS).
+
+Change-Id: Ifd694162fb0e0a1bebd7fa8506b5e79fb8be0baa
+---
+ src/soc/intel/common/block/graphics/graphics.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/src/soc/intel/common/block/graphics/graphics.c b/src/soc/intel/common/block/graphics/graphics.c
+index 5c561828c3..f0e313e438 100644
+--- a/src/soc/intel/common/block/graphics/graphics.c
++++ b/src/soc/intel/common/block/graphics/graphics.c
+@@ -197,7 +197,12 @@ static void gma_generate_ssdt(const struct device *device)
+ {
+ 	const struct i915_gpu_controller_info *gfx = intel_igd_get_controller_info(device);
+ 
+-	pci_rom_ssdt(device);
++	/*
++	 * The IGD has no expansion ROM BAR: its option ROM can only be the
++	 * VGA BIOS in CBFS. Without one there is nothing to expose.
++	 */
++	if (CONFIG(VGA_BIOS))
++		pci_rom_ssdt(device);
+ 
+ 	if (gfx)
+ 		drivers_intel_gma_displays_ssdt_generate(gfx);
+-- 
+2.43.0
+

@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Domenico D'Arrigo <d.darrigo@outlook.it>
 Date: Tue, 10 Nov 2026 21:31:20 +0100
-Subject: [PATCH] drivers/smmstore: Lock the fault tolerant write blocks with the
- options
+Subject: [PATCH] drivers/smmstore: Lock the fault tolerant write blocks with
+ the options
 
 The option lock (SMMSTORE_OPTION_LOCK) and the MOR lock refuse a raw
 SMMSTORE write that would turn a protected option, or the MOR request,
@@ -39,10 +39,10 @@ Change-Id: Ie09cde90a5db151802f4c40707c6428ff7c340f2
  5 files changed, 85 insertions(+)
 
 diff --git a/src/drivers/efi/efivars.c b/src/drivers/efi/efivars.c
-index a4b21b735d0..af04c436ca8 100644
+index 192e14115ce..fe8f5ce9d71 100644
 --- a/src/drivers/efi/efivars.c
 +++ b/src/drivers/efi/efivars.c
-@@ -817,6 +817,30 @@ enum cb_err efi_fv_get_options(const struct region_device *rdev, const EFI_GUID
+@@ -847,6 +847,30 @@ enum cb_err efi_fv_get_options(const struct region_device *rdev, const EFI_GUID
  	return ret;
  }
  
@@ -161,10 +161,10 @@ index 08b09787a08..4340cf16d7c 100644
  		.store = &store,
  		.offset = offset,
 diff --git a/tests/drivers/efivars.c b/tests/drivers/efivars.c
-index d77efc045df..118fbd6722f 100644
+index 3adab17a434..c33f25b4ac1 100644
 --- a/tests/drivers/efivars.c
 +++ b/tests/drivers/efivars.c
-@@ -739,6 +739,26 @@ static void assert_flash_changed_at(const size_t *offsets, size_t count)
+@@ -765,6 +765,26 @@ static void assert_flash_changed_at(const size_t *offsets, size_t count)
  	}
  }
  
@@ -191,7 +191,7 @@ index d77efc045df..118fbd6722f 100644
  /* One walk for several variables finds each as efi_fv_get_option() would alone */
  static void efi_test_get_options(void **state)
  {
-@@ -995,6 +1015,7 @@ int main(void)
+@@ -1022,6 +1042,7 @@ int main(void)
  		cmocka_unit_test(efi_test_propagate_print_name_read_error),
  		cmocka_unit_test(efi_test_propagate_data_read_error),
  		cmocka_unit_test(efi_test_exact_fit_write),

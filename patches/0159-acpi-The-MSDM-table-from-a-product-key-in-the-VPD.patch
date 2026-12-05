@@ -23,7 +23,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 58 insertions(+), 4 deletions(-)
 
 diff --git a/src/acpi/acpi.c b/src/acpi/acpi.c
-index 155105b96d..5288b1364d 100644
+index e6af638445..28bdd67cdb 100644
 --- a/src/acpi/acpi.c
 +++ b/src/acpi/acpi.c
 @@ -30,6 +30,9 @@
@@ -107,7 +107,7 @@ index 155105b96d..5288b1364d 100644
  		{ acpi_create_ssdt_generator, NULL, sizeof(acpi_header_t) },
  		{ acpi_create_mcfg, NULL, sizeof(acpi_mcfg_t) },
  		{ acpi_create_tcpa, NULL, sizeof(acpi_tcpa_t) },
-@@ -1684,9 +1735,12 @@ static unsigned long write_acpi_tables(const unsigned long start)
+@@ -1683,9 +1734,12 @@ static unsigned long write_acpi_tables(const unsigned long start)
  		slic_file = 0;
  	}
  
