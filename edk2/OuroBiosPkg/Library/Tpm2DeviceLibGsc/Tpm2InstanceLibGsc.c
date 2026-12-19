@@ -8,6 +8,8 @@
   then a separate read or write. With no IRQ published the wait is 20 ms.
   SPI register access is the TCG TPM-over-SPI frame on the GSPI FIFO. Status
   is always four bytes, and a FIFO read consumes the whole burst count.
+  CR50 needs a gap after each SPI transaction before the next one. The FIFO
+  record does not publish the SPI ready IRQ, so that gap is a 2 ms wait.
   Locality 0 is released at ExitBootServices so the OS driver can claim the bus.
 
   Copyright (c) 2026, MrChromebox.
@@ -35,6 +37,7 @@
 #define GSC_READY_WAIT_US    20000
 #define GSC_LONG_WAIT_US     (2 * 1000 * 1000)
 #define GSC_SHORT_WAIT_US    2000
+#define GSC_SPI_ACCESS_US    2000
 #define CR50_DID_VID          0x00281ae0
 #define TI50_DT_DID_VID       0x504a6666
 #define TI50_OT_DID_VID       0x50666666
@@ -106,6 +109,7 @@ STATIC UINT8      mReadyKind;
 STATIC UINT32     mReadyAddr;
 STATIC UINT32     mReadyMask;
 STATIC BOOLEAN    mTpmReady;
+STATIC BOOLEAN    mSpiSynced;
 STATIC EFI_EVENT  mExitBootEvent;
 
 STATIC
@@ -533,12 +537,28 @@ SpiRegister (
 }
 
 STATIC
+VOID
+GscSpiWaitReady (
+  VOID
+  )
+{
+  //
+  // CR50 ignores a new SPI transaction until it has finished the last one.
+  // Linux waits 2 ms when the ready IRQ is not wired. The first transaction
+  // after the wake pulse does not need this wait.
+  //
+  if (mSpiSynced) {
+    MicroSecondDelay (GSC_SPI_ACCESS_US);
+  }
+}
+
+STATIC
 EFI_STATUS
 GscSpiRegIo (
-  IN BOOLEAN  Read,
-  IN UINT32   Reg,
-  IN OUT UINT8 *Buffer,
-  IN UINTN    Length
+  IN BOOLEAN    Read,
+  IN UINT32     Reg,
+  IN OUT UINT8  *Buffer,
+  IN UINTN      Length
   )
 {
   UINT8       Header[4];
@@ -557,6 +577,8 @@ GscSpiRegIo (
   Header[2]  = (UINT8)(Addr >> 8);
   Header[3]  = (UINT8)Addr;
 
+  GscSpiWaitReady ();
+
   Status = SpiChipSelect (TRUE);
   if (EFI_ERROR (Status)) {
     return Status;
@@ -569,6 +591,7 @@ GscSpiRegIo (
   Status = SpiTransfer (Header, sizeof (Header), NULL, 0);
   if (EFI_ERROR (Status)) {
     SpiChipSelect (FALSE);
+    mSpiSynced = TRUE;
     return Status;
   }
 
@@ -577,6 +600,7 @@ GscSpiRegIo (
     Status = SpiTransfer (NULL, 0, &Ready, 1);
     if (EFI_ERROR (Status)) {
       SpiChipSelect (FALSE);
+      mSpiSynced = TRUE;
       return Status;
     }
 
@@ -589,6 +613,7 @@ GscSpiRegIo (
 
   if ((Ready & 1) == 0) {
     SpiChipSelect (FALSE);
+    mSpiSynced = TRUE;
     return EFI_TIMEOUT;
   }
 
@@ -599,6 +624,7 @@ GscSpiRegIo (
   }
 
   SpiChipSelect (FALSE);
+  mSpiSynced = TRUE;
   return Status;
 }
 
@@ -1056,6 +1082,7 @@ GscRequestUseTpm (
     //
     // A chip-select pulse wakes a Google TPM that has gone to sleep.
     //
+    mSpiSynced = FALSE;
     SpiChipSelect (TRUE);
     MicroSecondDelay (1);
     SpiChipSelect (FALSE);

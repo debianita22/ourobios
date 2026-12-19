@@ -196,7 +196,7 @@ SUBMODULES=(
 # CONFIG_EDK2_TAG_OR_REV, il suo commit; quelli sul package
 # EDK2_PACKAGE_CONFIG (edk2_base)
 EDK2_REPO="https://github.com/mrchromebox/edk2"
-EDK2_MRCHROMEBOX_COMMIT="d3c63762f4c905cb546ce5160db8f33c7650302d"
+EDK2_MRCHROMEBOX_COMMIT="d1c9e781c9457a6faa4959a1c1155aac67d202fb"
 # Le copie del progetto dei repository che MrChromebox riscrive (EDK2 e il
 # submodule LvglPkg): un fork con un tag pin-<12 cifre> per ogni commit che
 # una release ha pinnato. Un commit tolto dal suo ramo non arriva piu' con

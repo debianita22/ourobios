@@ -4,7 +4,7 @@ Date: Wed, 16 Dec 2026 18:08:49 -0600
 Subject: [PATCH] UefiPayloadPkg: Drive a Google CR50 or Ti50 from the coreboot
  table
 
-[ouroBIOS: commit 79ac5e85a5b3 of MrChromebox's edk2, without the files
+[ouroBIOS: commit dcf4844f37c8 of MrChromebox's edk2, without the files
 that TianoCore's tree does not have (tools/edk2-import.py): 4 in
 edk2/OuroBiosPkg, with the declarations that OuroBiosPkg.dec has left
 out]
@@ -15,7 +15,10 @@ and use it for TPM 2.0. SHA-256 only. TPM 1.2 stays available for
 other builds and is left out when the GSC driver is selected.
 Release locality before ExitBootServices.
 
-TEST=google/screebo boots to Linux with nonzero PCRs 2, 4, and 7.
+CR50 needs a short gap after each SPI transaction. The FIFO record
+does not publish the SPI ready IRQ, so wait 2 ms between transfers.
+
+TEST=google/screebo and google/magolor show the TPM 2.0 menu.
 
 Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
 ---

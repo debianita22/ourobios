@@ -34,7 +34,7 @@ Tcg2Dxe, which has them all.
 Nothing changes without a TPM2 table, or with one whose log area does
 not start with a "Spec ID Event03" (a TPM 1.2 log, or none).
 
-MrChromebox's tree publishes coreboot's log too since 79ac5e85a, from
+MrChromebox's tree publishes coreboot's log too since dcf4844f3, from
 its CBMEM entry, for a log with the SHA-256 digest alone: the events of
 a TPM 2.0 with the SHA-1 bank too (coreboot's TPM_MEASURED_BOOT_SHA1_BANK,
 as on the M920x) are left out there, and the log area of the TPM2 table

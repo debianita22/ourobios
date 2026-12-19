@@ -3,7 +3,7 @@ From: Patrick Rudolph <patrick.rudolph@9elements.com>
 Date: Sun, 22 Nov 2026 10:24:22 +0100
 Subject: [PATCH] UefiPayloadPkg: Get CPU count from ACPI
 
-[ouroBIOS: commit d3c63762f4c9 of MrChromebox's edk2, without the files
+[ouroBIOS: commit d1c9e781c945 of MrChromebox's edk2, without the files
 that TianoCore's tree does not have (tools/edk2-import.py): 1 in
 edk2/OuroBiosPkg]
 

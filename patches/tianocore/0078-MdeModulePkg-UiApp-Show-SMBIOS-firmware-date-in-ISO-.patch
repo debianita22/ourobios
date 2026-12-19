@@ -3,7 +3,7 @@ From: Matt DeVillier <matt.devillier@gmail.com>
 Date: Fri, 18 Dec 2026 11:45:23 -0600
 Subject: [PATCH] MdeModulePkg/UiApp: Show SMBIOS firmware date in ISO format
 
-[ouroBIOS: commit 0221f8e3c315 of MrChromebox's edk2, as it is]
+[ouroBIOS: commit 294f49886c34 of MrChromebox's edk2, as it is]
 
 The front-page FW: banner prints the Type 0 BIOS Release Date as
 mm/dd/yyyy. Convert that to yyyy-mm-dd so it matches the clock on
