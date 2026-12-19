@@ -8,13 +8,97 @@ the [releases page](https://github.com/debianita22/ourobios/releases).
 
 ## v1.8.0
 
-Not released: in development on the branch `ci-test/v1.8.0`, on top of
-v1.7.0, which is not released yet either. None of it ran on a machine.
-What was run: the unit tests of coreboot, the update test in QEMU and
-the builds of the CI. The rows for the machines are LOCK-11 to LOCK-13
-and MEM-25 of [docs/testing.md](docs/testing.md), in the order of
+Not released: two pre-releases, v1.8.0-rc1 (from the branch
+`ci-test/v1.8.0-pins`) and v1.8.0-rc2 (from `ci-test/v1.8.0-rc2`), on
+top of v1.7.0, which is not released yet either. None of it ran on a
+machine. What was run: the unit tests of coreboot, the update test in
+QEMU and the builds of the CI. The rows for the machines are LOCK-11 to
+LOCK-13 and MEM-25 of [docs/testing.md](docs/testing.md), with UPD-02,
+TPM-03 and BOOT-02 for v1.8.0-rc2, in the order of
 [docs/test-v1.8.0.md](docs/test-v1.8.0.md). The ACPI tables change
-only with the coreboot pin (its entry, *coreboot 26.09-959*).
+only with the coreboot pins (their entries, *coreboot 26.09-959* and
+*coreboot 26.12-3*).
+
+- **EDK II: MrChromebox's `uefipayload_2611`, on TianoCore
+  `edk2-stable202611`** (v1.8.0-rc2, issues #15 and #16): the package
+  and `patches/tianocore` come from `d1c9e781c945`, 99 commits of
+  MrChromebox on the tag of 2026-11-17 (638 commits of TianoCore after
+  `edk2-stable202608`), and the ROMs build that tag
+  ([docs/edk2-migration.md](docs/edk2-migration.md#edk2-stable202611-issue-16)).
+  Six patches of the project are in the tag and leave the series
+  (`edk2/0041`, the short-form hard drive boot paths, and `0047`-`0051`,
+  the BOS descriptors of USB devices and two double frees of the boot
+  manager); `edk2/0042`, `0058` and `0065` keep the project's versions
+  where MrChromebox's branch now has its own (the TPM 2.0 log of
+  coreboot with every bank, the trigger of the options locked at boot,
+  the store mapped only where the GCD has a hole). For the boards: the
+  APs wait with MWAIT, not HLT, where the CPU has it, and the payload
+  takes the number of CPUs from the MADT instead of waiting 50 ms for
+  them to check in; the front page prints the firmware date as
+  yyyy-mm-dd; PCI resources with fixed BARs and Enhanced Allocation
+  (`fe00f5464c`), resource HOBs checked against the GCD
+  (`2b92c6d499`), the variable driver's error paths (`8bf75267f9`,
+  `586194e306`). OpenSSL stays 3.5.7: CVE-2026-35189 is not fixed by
+  this tag. **To check on the machines**: the boot and its time
+  (BOOT-02), every CPU in Linux (`nproc` as before), the setup, an
+  update (UPD-02, below). The mirrors need the tags
+  `pin-d1c9e781c945` and `pin-04364528788e`.
+- **Updates from the disk after the new boot mode** (`edk2/0070`):
+  from `edk2-stable202611` the payload takes the boot mode from
+  coreboot's table, and coreboot reports a flash update for a boot that
+  looks for capsules on the disk too, which is how `tools/update.py
+  stage` and *Update from a USB drive* deliver them. The payload took
+  that boot mode for capsules in memory, and EDK II resets a machine
+  that is in it with no capsule in memory: an update staged on the disk
+  would have restarted the machine before the disks were read, its
+  request cleared, nothing applied. The payload now looks for the
+  capsules in memory themselves. What is left of the new boot mode in
+  such a boot: when the disks hold no update, the payload boots on with
+  `CapsuleLast` deleted, the variable that tells the OS the result of
+  the last update. **To check**: UPD-02 from v1.8.0-rc2 to the next
+  candidate.
+- **The HPET timer with nested interrupts** (`edk2/0069`): the tag's DXE
+  core asserts that interrupts do not nest more than 19 levels deep
+  (`ef437b30ad`), and the HPET timer of the boards let a burst of timer
+  interrupts nest without a bound, as the timers of OvmfPkg did before
+  `NestedInterruptTplLib` (TianoCore bugzilla 4162): the DEBUG payloads
+  of the update test and of `edk2-upstream` stopped at that ASSERT
+  under QEMU's TCG, at a different point of each boot. The HPET timer
+  now lowers the TPL with `NestedInterruptTplLib` too, as the LAPIC
+  timer of `UefiPayloadPkg` does; on the machines the timer interrupt
+  is the one of every boot, and a release build has no ASSERT. The two
+  ROMs of `edk2-upstream` without patches use the tag's LAPIC timer.
+- **coreboot 26.12-3** (v1.8.0-rc2, 2026-12-18, from 26.09-959 of
+  2026-12-04, issue #4): the pin moved by 182 upstream commits, three
+  after the 26.12 tag. Six patches are upstream and leave the series:
+  0018 and 0019 (the xHCI `MaxPorts` and the over-current mapping of
+  USB2 ports 8 to 13 of Lynx Point), 0203 and 0204 (the pre-RAM TPM log
+  kept inside its region and started before vboot's first measurement:
+  `66bbf03e` and `ef7652a5` do the same), 0212 (the parameters of the
+  gsmi SMI handler checked against SMRAM, `2519e39c`) and 0316 (the IGD
+  option ROM in the SSDT only with a VGA BIOS, `d59183da`). 0201 (the
+  SHA-1 bank of the M920x's TPM) and 0223 (nothing measured on an S3
+  resume) are rebased on upstream's log: with both banks the pre-RAM
+  log holds the 16 entries that fit its 2 KiB. Eight patches were
+  exported again for their context, the other 292 apply as they were.
+  For the machines: the TPM driver no longer takes a stale response for
+  a success (`5a68ed62`) and reads the PCR banks of a TPM 2.0 field by
+  field (`8b802576`); coreboot keeps the access attributes of a setup
+  option when it writes it again (it gave it the default ones, which
+  made a boot-service-only option visible at runtime), repairs
+  attributes that are not valid and refuses to write an authenticated
+  variable (`9787b297`); **M920x**: the boot stops if the APs cannot be started
+  with SMM (`f7f284cf`), and the IGD's DMAR reserved region is checked
+  against its bounds (`f29839ac`). The read-only interface was checked
+  by hand (`rw-ok` in
+  [configs/ro-interface.txt](configs/ro-interface.txt) and
+  [boards/m920x/ro-interface.txt](boards/m920x/ro-interface.txt)): the
+  slots read the pre-RAM log that the RO part of v1.5.0 writes, vboot
+  and the cache-as-RAM layout are the same. The NRI training and the
+  FSP-M settings do not change: no training again for the pin. The unit
+  tests of coreboot need cmocka 2.0.5 from 26.12, which
+  `tools/build.sh` fetches as `3rdparty/cmocka`. **To check**: TPM-03
+  (the log replays to the PCRs of every bank), BOOT-03.
 
 - **The locks armed before code that is not the firmware's**
   (`edk2/0068`): coreboot's locks of the setup options and of the switch
@@ -60,7 +144,7 @@ only with the coreboot pin (its entry, *coreboot 26.09-959*).
   refuses a reclaim are a log in the same block, the last one the
   latest (`docs/tests/v1.8.0/scripts/storeinfo.py`).
 - **EDK II: the 17 commits of MrChromebox after `6c14abf865e0`**
-  (issue #15): the package and `patches/tianocore` come from
+  (v1.8.0-rc1, issue #15): the package and `patches/tianocore` came from
   `7b08bcafb3e4` of `uefipayload_2608`, still on `edk2-stable202608`
   ([docs/edk2-migration.md](docs/edk2-migration.md#the-commits-after-6c14abf-v180)).
   For the boards: ext4 volumes are read by the ext2 driver of EfiFs 1.13,
@@ -89,21 +173,9 @@ only with the coreboot pin (its entry, *coreboot 26.09-959*).
   (CONF-07), PCI-09, a Linux boot from an ext4 `/boot` through the
   firmware, the boot time (BOOT-01). The mirror needs the tag
   `pin-7b08bcafb3e4` (`tools/upstream.sh mirror`).
-- **TianoCore `edk2-stable202611`: not yet** (issue #16). The package
-  stays on `edk2-stable202608`, the tag MrChromebox's branch starts from,
-  which `tools/edk2-import.py` and `edk2-parity` need; the tag moves with
-  his `uefipayload_2611` branch, which does not exist yet. `tools/upstream.sh
-  tianocore` now says so in its issue, with the patches of the series the
-  new tag already has and whether that branch is there. A trial of the
-  series on the tag: 12 of the 101 patches are in it (among them the
-  project's backports `edk2/0041` and `0047`-`0051`), four and the
-  platform's `.dsc` need a hand merge; built so, the M920x ROM passes the
-  smoke test, but `edk2-upstream` stops at an ASSERT that the tag adds to
-  the DXE core (`ef437b30ad`), in the DEBUG payloads under QEMU
-  ([docs/edk2-migration.md](docs/edk2-migration.md#edk2-stable202611-issue-16)).
-  No change to the payload. `tools/build.sh` also cleans the BaseTools
-  that an EDK2 tree built at another commit, which stopped the payload
-  build of a tree that went back from one tag to the other.
+- **`tools/build.sh` cleans the BaseTools** that an EDK2 tree built at
+  another commit (v1.8.0-rc1): they stopped the payload build of a tree
+  that went back from one tag to the other.
 - **W541 (`nri`): the DRAM voltage is the board's** (patch 0315): the
   native RAM init took 1.5 V for a set of modules of which one is not
   DDR3L, as the MRC does, on a board that feeds 1.35 V and nothing
@@ -172,9 +244,9 @@ only with the coreboot pin (its entry, *coreboot 26.09-959*).
   cleared when it is not an operation of the TPM. Neither changes what
   the machine does; both ran only as builds, not on a machine yet.
 - **LVGL at the head of `release/v9.6`** (`LVGL_COMMIT` of
-  `tools/build.sh`, `patches/lvglpkg/0022`): the setup's LVGL moves from
-  `v9.6.0-23-gbb1ff0af416c` to `v9.6.0-47-g776f4c4983ae`, 24 commits of
-  fixes. Most are in code that the setup's `lv_conf.h` leaves out: the
+  `tools/build.sh`, `patches/lvglpkg/0022`): in v1.8.0-rc1 the setup's
+  LVGL moved from `v9.6.0-23-gbb1ff0af416c` to `v9.6.0-47-g776f4c4983ae`,
+  24 commits of fixes. Most are in code that the setup's `lv_conf.h` leaves out: the
   GIF decoder, the file system cache and the `.bin` images read from a
   file (no file system driver is on), the binary font loader and the
   compressed fonts, drawing into a premultiplied ARGB8888 buffer, and
@@ -190,6 +262,20 @@ only with the coreboot pin (its entry, *coreboot 26.09-959*).
   not evaluate (its limits were the casts of EDK II's `MAX_UINT32` and
   the others, and it had no `SIZE_MAX`): LvglLib stopped there, and
   0022 gives those limits plain values, as C asks.
+  In v1.8.0-rc2 LVGL goes to `v9.6.1-2-ga750e259ae0b` (issue #14), 55
+  commits more: v9.6.1 and its fixes, among them, in code the setup
+  runs, the drop-down lists (empty options, the selection when there
+  are none, the label of the open list), a hang of
+  `lv_label_get_letter_on()` with recolor, the input device of a
+  deleted object, the extra draw size of an object, an overflow of the
+  software image transform and the blend loops of the I1, L8 and AL88
+  formats. LvglPkg moves with MrChromebox's branch to `04364528788e`,
+  which builds LVGL v9.6.0 itself (`ab3be27`) with an `lv_conf.h` made
+  anew: `lvglpkg/0020` keeps the setup's own (the asserts and argument
+  checks on, the complex gradients of the wallpaper on, the style cache
+  off) and LvglPkg's list of sources, and `0021` moves the 48 flag calls
+  of the setup's patches to the setters of v9.6, LvglPkg having moved
+  its own.
 
 ## v1.7.0
 

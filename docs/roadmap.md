@@ -32,8 +32,8 @@ is here. None of it is a promise of a date.
 | [EC events left out](#ec-events-left-out) | W541 | the HKEY queue built in v1.6.1 (patch 0260); the beep mask is the Lenovo one; 0x48, 0x49 and 0x5B out, and none came under load on AC or battery (2026-11-09) | none planned |
 | [Card reader of the W541](#card-reader-of-the-w541) | W541 | the premise was wrong: the reader is an O2 Micro OZ777, which the payload drives already | none planned |
 | [TCC offset on the W541](#tcc-offset-on-the-w541) | W541 | done in v1.6.0 (patches 0220-0221): CPU-05 passed on a W541 on 2026-11-03 | none planned |
-| [Upstream changes not taken](#upstream-changes-not-taken) | both | the pin moved to 26.09-959 for v1.8.0 (issue #4): 0021 upstream, 0050 and 0116 replaced by upstream's revocation of the full flash access on S3 resume, 0052 reduced, 0316 new; 26.09-607 for v1.6.2 and v1.7.0; 95880 not for the W541; 95912 at Code-Review -2; the round trip of 0088 checked on a W541 with v1.6.2-rc1 (MEM-06, 2026-11-09): still 4 + 21 | the next pin |
-| [EDK II from TianoCore](#edk-ii-from-tianocore) | both | moved in v1.6.0: the payload of the ROMs is TianoCore's tag with the package [`edk2/OuroBiosPkg`](../edk2/README.md) and `patches/tianocore`, the same payload as MrChromebox's tree with `patches/edk2`; what is left is the carried series, 100 patches | the series shorter: the *drop* commits decided after v1.6.2-rc1 (`d7597bb` and `4373c47` reverted by `edk2/0059` and `edk2/0060`, the others kept as carry or upstream); then the *package* ones (after rc1: what only the package uses out of TianoCore's packages, its declarations in `OuroBiosPkg.dec`, 11 patches less; the commits whose rest changes TianoCore's own modules moved to carry or upstream); next the *upstream* ones proposed: where each stands, [docs/upstream/edk2-series.md](upstream/edk2-series.md) (2026-11-09: none merged, four open pull requests of MrChromebox's; they go from their authors), and the project's results on the open ones ([docs/edk2-migration.md](edk2-migration.md)) |
+| [Upstream changes not taken](#upstream-changes-not-taken) | both | the pin moved to 26.12-3 for v1.8.0-rc2 (issue #4): 0018, 0019, 0203, 0204, 0212 and 0316 upstream, 0201 and 0223 on upstream's pre-RAM TPM log; 26.09-959 for v1.8.0-rc1: 0021 upstream, 0050 and 0116 replaced by upstream's revocation of the full flash access on S3 resume, 0052 reduced, 0316 new; 26.09-607 for v1.6.2 and v1.7.0; 95880 not for the W541; 95912 at Code-Review -2; the round trip of 0088 checked on a W541 with v1.6.2-rc1 (MEM-06, 2026-11-09): still 4 + 21 | the next pin |
+| [EDK II from TianoCore](#edk-ii-from-tianocore) | both | moved in v1.6.0: the payload of the ROMs is TianoCore's tag with the package [`edk2/OuroBiosPkg`](../edk2/README.md) and `patches/tianocore`, the same payload as MrChromebox's tree with `patches/edk2`; what is left is the carried series, 91 patches on `edk2-stable202611` from v1.8.0-rc2 (100 on `edk2-stable202608` before) | the series shorter: the *drop* commits decided after v1.6.2-rc1 (`d7597bb` and `4373c47` reverted by `edk2/0059` and `edk2/0060`, the others kept as carry or upstream); then the *package* ones (after rc1: what only the package uses out of TianoCore's packages, its declarations in `OuroBiosPkg.dec`, 11 patches less; the commits whose rest changes TianoCore's own modules moved to carry or upstream); next the *upstream* ones proposed: where each stands, [docs/upstream/edk2-series.md](upstream/edk2-series.md) (2026-11-09: none merged, four open pull requests of MrChromebox's; they go from their authors), and the project's results on the open ones ([docs/edk2-migration.md](edk2-migration.md)) |
 | [LVGL v10](#lvgl-v10) | both | not out yet (v9.6, in the setup from v1.6.0, is the last of v9); LvglPkg calls the setters of v9.6 in place of the flag functions that v10 removes (`lvglpkg/0021`) | the pin |
 | [The _OSI queries of the DSDT](#the-_osi-queries-of-the-dsdt) | both | no Windows requirement asks for them, and a query of "Windows 2012" or later changes the backlight Linux picks | none planned |
 | [HSTI](#hsti) | both | built for v1.7.0 (`edk2/0063`): the table with the tests failed as well as passed, and its copy in `HstiTable` | CONF-08 on both boards; on Windows, *Device Encryption Support* in *System Information* |
@@ -1089,6 +1089,17 @@ The M920x has *TCC activation offset* from v1.4.0 (patch 0177).
   `_ROM` of `ebe7d19c` to boards with a VGA BIOS. The read-only
   interface checked by hand again (`rw-ok` lines), the NRI key sources
   and the FSP-M settings of the M920x unchanged: no retraining.
+- The move to 26.12-3 for v1.8.0-rc2 (182 commits, 2026-12-04 to
+  2026-12-18, three after the 26.12 tag, issue #4): six patches went
+  upstream, 0018 and 0019 (`f70d3a9c`, `aa472c16`, Lynx Point's USB),
+  0203 and 0204 (`66bbf03e`, `ef7652a5`, the pre-RAM TPM log sized by
+  its region and started at its first use in the bootblock), 0212
+  (`2519e39c`, gsmi) and 0316 (`d59183da`); 0201 and 0223 follow
+  upstream's log (`tspi_log_init_once()`), and six more only the context
+  of the unit tests, which need cmocka 2.0.5 (`3rdparty/cmocka`). The
+  read-only interface checked by hand again: the slots read the pre-RAM
+  log of the RO part of v1.5.0, whose format did not change; the NRI key
+  sources and the FSP-M settings unchanged: no retraining.
 
 ## Openness score
 
@@ -1142,10 +1153,13 @@ SioBusDxe), `0007` (Ps2MouseDxe), `0019` (TcgDxe), `0021` (BaseTools,
 `tools_def`), `0032` (DxeCore), `0039` and `0043` (Variable, MOR), and
 `0041` and `0047`-`0051` (UefiBootManagerLib and UsbBusDxe, already in
 mainline: they go).
-MrChromebox's branch itself is `edk2-stable202608` and 100 commits of his:
-[docs/edk2-migration.md](edk2-migration.md) lists them, each with what it
-becomes (29 to the package, 34 carried, 22 to propose upstream, 13 left
-out, 2 already in TianoCore's `master`).
+MrChromebox's branch itself was `edk2-stable202608` and 100 commits of
+his: [docs/edk2-migration.md](edk2-migration.md) lists them, each with
+what it becomes (29 to the package, 34 carried, 22 to propose upstream,
+13 left out, 2 already in TianoCore's `master`). From v1.8.0-rc2 it is
+`uefipayload_2611`, `edk2-stable202611` and 99 commits of his, the same
+ones rebased, with what the tag already had left out
+([docs/edk2-migration.md](edk2-migration.md#edk2-stable202611-issue-16)).
 
 The order, each step tested in the QEMU smoke and update tests before any
 ROM: (a) the upstream payload built against coreboot at `EDK2_REPO_OFFICIAL`
@@ -1153,7 +1167,7 @@ on a tag `edk2-stableYYYYMM`, with variables, capsules, the ESRT and
 Secure Boot through `SecureBootDefaultKeysDxe` and the PCDs of the keys,
 without a setup. The first part of it is `tools/build.sh edk2-upstream`
 (the workflow `edk2-upstream.yml`, by hand or on a push to a `ci-edk2/`
-branch): `edk2-stable202608` as it is, in a q35 image with this tree's
+branch): the tag as it is (`EDK2_UPSTREAM_TAG`), in a q35 image with this tree's
 coreboot, SMMSTORE and the TPM 1.2 of the W541, then the steps of the
 smoke test that need no setup of the project (`qemu-smoke.py
 --upstream`): the Shell writing variables to SMMSTORE across a reboot,

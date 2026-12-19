@@ -7,7 +7,12 @@ MrChromebox's `7b08bcafb3e4` (17 commits after `6c14abf865e0`: the ECAM
 reservation, the PCI apertures, the boot options of the volume, the ext4
 driver), on the M920x two messages that were wrong (patches 0317 and
 0318) and, on the W541, the DRAM voltage from the devicetree (patch
-0315). The IDs are those of
+0315). With v1.8.0-rc2: coreboot 26.12-3 (the pre-RAM TPM log of
+upstream in place of patches 0203 and 0204), the payload of
+MrChromebox's `uefipayload_2611` on `edk2-stable202611` (the APs in
+MWAIT, the CPU count from the MADT, the HPET timer with
+`NestedInterruptTplLib`, `edk2/0069`) and the updates staged on the
+disk in the new boot mode (`edk2/0070`). The IDs are those of
 [docs/testing.md](testing.md); what each change is, in
 [CHANGELOG.md](../CHANGELOG.md).
 
@@ -72,6 +77,8 @@ word. The ones that matter most:
 | 4 | `hw-report.py`, FLASH-01, FLASH-06, LOCK-01; `ls /sys/firmware/efi/efivars/ \| grep OptionLockEarly` | agent | the report; no `OptionLockEarly` variable (LOCK-12, the boot as the machine is). One that is there with no `Driver####` and no `SysPrep####` option is a finding: stop and report |
 | 4b | the payload of `7b08bcafb3e4`: CONF-07 and PCI-09 of the report, `efibootmgr -v`, BOOT-01 | agent | the ECAM window still reserved (CONF-07 PASS, `fwts mcfg` at step 10); PCI-09 PASS with the apertures of the report (on the M920x the SPI controller's BAR inside the one above the window, where v1.7.0 left it out); every entry of `efibootmgr -v` of step 1 there once, iPXE and CSMWrap (with Secure Boot off) once each, none added twice after the update; the boot time next to that of v1.7.0 (the battery driver probes less) |
 | 4c | the two messages of patches 0317 and 0318 (M920x): BOOT-03 of the report, `sudo cbmem -1 \| grep -E 'd_state\|PPI:'`, `cat /sys/class/tpm/tpm0/ppi/response` | agent | after the boot of step 3 and after a power-on, with the ME running: no *Unknown min d_state for PCI: 00:16.4*; the response `0 0: Success` (or a real operation, if the OS asked for one), not the DRAM's content seen with rc15 (`3981912934 0: Success`). The `PPI:` lines print the area before the check, so after a power-on they can still show random values. On an S3 resume the ramstage writes no ACPI tables: read them after a boot |
+| 4d | v1.8.0-rc2, the payload of `uefipayload_2611`: BOOT-02, BOOT-03, `nproc`, `journalctl -k -b \| grep -iE 'smpboot\|x86: Booting SMP'` | agent | the time to the payload next to that of step 1 (the APs no longer wait 50 ms to be counted); every CPU of step 1 online; no new line in BOOT-03. A boot that stops in the payload is a finding: stop and report (the other slot still boots) |
+| 4e | v1.8.0-rc2, coreboot 26.12-3: TPM-03, `sudo cbmem -L` | agent | the log replays to every PCR of every bank (on the M920x SHA-1 and SHA-256), vboot's events after FMAP and bootblock, none twice; after the suspends of step 9 too |
 | 5 | MEM-25 (W541) | agent | *DRAM voltage: 1350 mV (devicetree)*, one training, then none; `ddr-report.py --compare` with the dump of v1.7.0 |
 | 6 | LOCK-11 on the candidate, four reclaims, then the write that fails | agent | the times, next to those of step 1; `storeinfo.py`: one more slot used by each reclaim, the note of the limit the last of the notes; the options of the copy at the end those of the start (LOCK-06) |
 | 7 | a reboot, LOCK-09 and LOCK-03 | agent | the payload reclaims at boot, the writes work, no record left to finish in `cbmem -1` |
@@ -82,6 +89,7 @@ word. The ones that matter most:
 | 12 | macOS (W541): boot, `nvram` write kept after a restart, sleep and wake three times, dark wake, the dGPU off | owner | as for v1.7.0 |
 | 13 | Windows: boot, *Device security*, *Advanced startup* into the setup | owner | optional |
 | 14 | the splash at boot and the key prompt; with *Auto Boot Time-out* 0 no prompt; a loader on an ext4 partition started with *Boot From File* | owner | the splash of the board as before; ext4 read by EfiFs's ext2 driver, which replaced rEFInd's |
+| 15 | v1.8.0-rc2: UPD-02 from it to the next candidate (`update.py stage`, a capsule on the disk) | agent, with the next candidate | the new slot runs: the payload of rc2 applies an update from the disk in the boot mode that coreboot now reports (`edk2/0070`); without the patch it would restart before reading the disk and boot rc2 again. `update.py status` then shows the capsule *riuscito* |
 
 Steps 1 and 2 on v1.7.0 are the measure before; without them the
 numbers of steps 6 and 8 have nothing to stand against.
