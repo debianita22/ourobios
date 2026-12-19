@@ -500,14 +500,18 @@ class UpdateTest:
                 if not re.search(r"TPM: Digest of `%s` to PCR 1 measured" % name, text):
                     raise Fail("%s: verstage non ha misurato \"%s\" in PCR 1 (serial-%s.log)" % (tag, name, tag))
         # il registro che coreboot passa al payload, stampato prima di
-        # avviarlo: le misure di vboot ci devono essere, dopo FMAP e
-        # bootblock (ef7652a5 di coreboot 26.12, fino alla v1.8.0-rc1 la
-        # patch 0204), non solo nei PCR
+        # avviarlo: le misure di vboot del bootblock ci devono essere, non
+        # solo nei PCR. Da coreboot 26.12 il registro parte al suo primo uso
+        # (ef7652a5) e il CRTM (FMAP e bootblock) si misura al primo file di
+        # CBFS, dopo i tre PCR 1 di vboot: le prime cinque voci sono quelle,
+        # in quell'ordine. Fino alla v1.8.0-rc1 la patch 0204 misurava il
+        # CRTM per primo; la parte RO delle macchine (v1.5.0) lo fa ancora,
+        # e un registro per PCR si ripercorre lo stesso
         dump = text.split("coreboot TPM 2.0 measurements:", 1)
         if len(dump) == 2:
             names = re.findall(r"PCR-(\d+) [0-9a-f]+ SHA256 \[([^\]]*)\]", dump[1].split("Jumping to boot code")[0])
-            want = [("2", "FMAP: FMAP"), ("2", "CBFS: bootblock"), ("1", "VBOOT: boot mode"),
-                    ("1", "VBOOT: GBB HWID"), ("1", "VBOOT: firmware ver")]
+            want = [("1", "VBOOT: boot mode"), ("1", "VBOOT: GBB HWID"), ("1", "VBOOT: firmware ver"),
+                    ("2", "FMAP: FMAP"), ("2", "CBFS: bootblock")]
             if names[:5] != want:
                 raise Fail("%s: il registro di coreboot comincia con %s, atteso %s (serial-%s.log)"
                            % (tag, names[:5], want, tag))
