@@ -1,12 +1,12 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Sean Rhodes <sean@starlabs.systems>
-Date: Sat, 22 Aug 2026 11:07:54 -0500
+From: Florian Jung <fju@tuxedocomputers.com>
+Date: Wed, 22 Jul 2026 00:22:56 +0200
 Subject: [PATCH] UefiPayloadPkg/FmpDeviceSmmLib: Add FMAP-based scoped capsule
  flashing
 
-[ouroBIOS: commit 5a0c0640a660 of MrChromebox's edk2, without the files
-that TianoCore's tree does not have (tools/edk2-import.py): 1 in
-edk2/OuroBiosPkg (1 in a directory of TianoCore's that the package
+[ouroBIOS: commit 4aa428276096 of MrChromebox's edk2, without the files
+that TianoCore's tree does not have (tools/edk2-import.py): 12 in
+edk2/OuroBiosPkg (10 in a directory of TianoCore's that the package
 carries whole)]
 
 Add FMAP parsing and an RMAP v1 region manifest trailer so capsule
@@ -19,16 +19,17 @@ image preparation.
 
 Signed-off-by: Sean Rhodes <sean@starlabs.systems>
 ---
- UefiPayloadPkg/Tools/AppendRmapManifest.py | 137 +++++++++++++++++++++
- 1 file changed, 137 insertions(+)
+ UefiPayloadPkg/Tools/AppendRmapManifest.py | 146 +++++++++++++++++++++
+ UefiPayloadPkg/UefiPayloadPkg.ci.yaml      |   1 +
+ 2 files changed, 147 insertions(+)
  create mode 100644 UefiPayloadPkg/Tools/AppendRmapManifest.py
 
 diff --git a/UefiPayloadPkg/Tools/AppendRmapManifest.py b/UefiPayloadPkg/Tools/AppendRmapManifest.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..baf1df14136ec737c470b8194097a275205dff20
+index 0000000000000000000000000000000000000000..a75fe9fa53f77caae95b821e348e6dc54ce9d7ba
 --- /dev/null
 +++ b/UefiPayloadPkg/Tools/AppendRmapManifest.py
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,146 @@
 +## @file
 +# Append an RMAP region manifest trailer to a firmware image.
 +#
@@ -62,13 +63,22 @@ index 0000000000000000000000000000000000000000..baf1df14136ec737c470b8194097a275
 +def build_manifest(region_names):
 +    """Return the encoded manifest bytes for the given region names."""
 +    entries = []
++    encoded_names = set()
++    if not region_names or len(region_names) > 0xffff:
++        raise ValueError("Manifest must contain between 1 and 65535 regions")
++
 +    for name in region_names:
 +        try:
 +            encoded = name.encode('ascii')
 +        except UnicodeError:
 +            raise ValueError("Region name '{}' is not ASCII".format(name))
++        if not encoded or any(character <= 0x20 or character > 0x7e for character in encoded):
++            raise ValueError("Region name '{}' contains invalid characters".format(name))
 +        if len(encoded) > ENTRY_SIZE:
 +            raise ValueError("Region name '{}' longer than {} bytes".format(name, ENTRY_SIZE))
++        if encoded in encoded_names:
++            raise ValueError("Region name '{}' is duplicated".format(name))
++        encoded_names.add(encoded)
 +        entries.append(struct.pack('<{}s'.format(ENTRY_SIZE), encoded))
 +
 +    trailer = struct.pack('<IHH', RMAP_SIGNATURE, RMAP_VERSION, len(entries))
@@ -166,3 +176,15 @@ index 0000000000000000000000000000000000000000..baf1df14136ec737c470b8194097a275
 +
 +if __name__ == '__main__':
 +    sys.exit(main())
+diff --git a/UefiPayloadPkg/UefiPayloadPkg.ci.yaml b/UefiPayloadPkg/UefiPayloadPkg.ci.yaml
+index dbdda74961442236bcdaeb2951a78ef2e69b6946..39b63a5a2a92a21a62a45adfc5d3b2fb67f81934 100644
+--- a/UefiPayloadPkg/UefiPayloadPkg.ci.yaml
++++ b/UefiPayloadPkg/UefiPayloadPkg.ci.yaml
+@@ -18,6 +18,7 @@
+         ##     "<ErrorID>", "<KeyWord>"
+         ## ]
+         "ExceptionList": [
++            "8001", "FmpDeviceSmmLibUnitTestMain"
+         ],
+         ## Both file path and directory path are accepted.
+         "IgnoreFiles": [

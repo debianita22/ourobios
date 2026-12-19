@@ -4,7 +4,7 @@ Date: Sat, 22 Aug 2026 12:52:47 -0500
 Subject: [PATCH] UefiPayloadPkg/ResetSystemLib: Select S5 sleep type from
  CPUID
 
-[ouroBIOS: commit e27ef540ab97 of MrChromebox's edk2, as it is]
+[ouroBIOS: commit 3999e44c2d41 of MrChromebox's edk2, as it is]
 
 PM1_CNT.SLP_TYP for soft-off is chipset-defined. coreboot encodes Intel
 S5 as 7 and AMD S5 as 5 in \_S5. Replace the hardcoded Intel value with a

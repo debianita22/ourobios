@@ -32,7 +32,7 @@ opens and draws (tools/build.sh smoke).
  1 file changed, 23 insertions(+), 13 deletions(-)
 
 diff --git a/Library/LvglLib/LvglUefiPort.h b/Library/LvglLib/LvglUefiPort.h
-index ba5efb5..544cabf 100644
+index ba5efb5968..544cabffcf 100644
 --- a/Library/LvglLib/LvglUefiPort.h
 +++ b/Library/LvglLib/LvglUefiPort.h
 @@ -35,19 +35,29 @@ typedef uint16_t  uint_fast16_t;
@@ -79,5 +79,5 @@ index ba5efb5..544cabf 100644
  #define UINT16_MIN  MIN_UINT16
  #define UINT32_MIN  MIN_UINT32
 -- 
-2.56.1
+2.43.0
 

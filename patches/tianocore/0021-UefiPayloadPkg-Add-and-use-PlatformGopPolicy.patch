@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matt DeVillier <matt.devillier@gmail.com>
+Date: Tue, 13 Aug 2024 09:05:32 -0500
+Subject: [PATCH] UefiPayloadPkg: Add and use PlatformGopPolicy
+
+[ouroBIOS: commit 4f6ce856b973 of MrChromebox's edk2, without the files
+that TianoCore's tree does not have (tools/edk2-import.py): 5 in
+edk2/OuroBiosPkg, with the declarations that OuroBiosPkg.dec has left
+out]
+
+Add PlatformGopPolicy for external GOP driver support when
+USE_PLATFORM_GOP is enabled. Keep GraphicsOutputDxe for coreboot
+framebuffer handoff; do not embed IntelGopDriver.efi or vbt.bin.
+VBT/GOP driver loading from CBFS is added in a later commit.
+
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+diff --git a/UefiPayloadPkg/UefiPayloadPkg.dec b/UefiPayloadPkg/UefiPayloadPkg.dec
+index 2e135007299103099418cc42d8ace02eb74a9144..5a2ebae84458f932b1083e22ef45105964d25fa5 100644
+--- a/UefiPayloadPkg/UefiPayloadPkg.dec
++++ b/UefiPayloadPkg/UefiPayloadPkg.dec
+@@ -34,6 +34,8 @@
+ 
+   ## Include/UniversalPayload/DeviceTree.h
+   gUniversalPayloadDeviceTreeGuid = { 0x6784b889, 0xb13c, 0x4c3b, {0xae, 0x4b, 0xf, 0xa, 0x2e, 0x32, 0xe, 0xa3 } }
++
++
+   gEdkiiDebugPrintErrorLevelGuid = { 0xad82f436, 0x75c5, 0x4aa9, { 0x92, 0x93, 0xc5, 0x55, 0x0a, 0x7f, 0xf9, 0x71 }}
+   gUefiAcpiBoardInfoGuid   = {0xad3d31b, 0xb3d8, 0x4506, {0xae, 0x71, 0x2e, 0xf1, 0x10, 0x6, 0xd9, 0xf}}
+   gUefiSerialPortInfoGuid  = { 0x6c6872fe, 0x56a9, 0x4403, { 0xbb, 0x98, 0x95, 0x8d, 0x62, 0xde, 0x87, 0xf1 } }

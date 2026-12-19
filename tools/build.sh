@@ -196,7 +196,7 @@ SUBMODULES=(
 # CONFIG_EDK2_TAG_OR_REV, il suo commit; quelli sul package
 # EDK2_PACKAGE_CONFIG (edk2_base)
 EDK2_REPO="https://github.com/mrchromebox/edk2"
-EDK2_MRCHROMEBOX_COMMIT="7b08bcafb3e46df1a8164780efc3c687512eff88"
+EDK2_MRCHROMEBOX_COMMIT="d3c63762f4c905cb546ce5160db8f33c7650302d"
 # Le copie del progetto dei repository che MrChromebox riscrive (EDK2 e il
 # submodule LvglPkg): un fork con un tag pin-<12 cifre> per ogni commit che
 # una release ha pinnato. Un commit tolto dal suo ramo non arriva piu' con
@@ -220,8 +220,8 @@ EDK2_SUBMODULES=(CryptoPkg/Library/OpensslLib/openssl BaseTools/Source/C/BrotliC
 # e' il proprietario del repository). I submodule come sopra, senza LvglPkg e
 # con libfdt, che MdePkg/Library/BaseFdtLib compila per UefiPayloadPkg
 EDK2_UPSTREAM_REPO="https://github.com/tianocore/edk2"
-EDK2_UPSTREAM_TAG="edk2-stable202608"
-EDK2_UPSTREAM_COMMIT="2970e5699ba6267f3384ffab20f96647578aebc8"
+EDK2_UPSTREAM_TAG="edk2-stable202611"
+EDK2_UPSTREAM_COMMIT="556dcfb466e9f05affeaff881d738807f8156d3c"
 EDK2_UPSTREAM_SUBDIR="payloads/external/edk2/workspace/tianocore"
 EDK2_UPSTREAM_SUBMODULES=(CryptoPkg/Library/OpensslLib/openssl BaseTools/Source/C/BrotliCompress/brotli
 	MdePkg/Library/BaseFdtLib/libfdt)
@@ -235,16 +235,16 @@ EDK2_PACKAGES_SUBDIR="payloads/external/edk2/workspace/packages"
 # OuroBiosPkg, al commit del submodule dell'EDK2 di MrChromebox dei
 # defconfig (tools/edk2-import.py --check lo controlla), con patches/lvglpkg
 LVGLPKG_REPO="https://github.com/MrChromebox/LvglPkg.git"
-LVGLPKG_COMMIT="659b502401d9439443dc636acb10ca711afe8bc5"
-# LVGL, il submodule di LvglPkg, che lo tiene a v9.5.0: il progetto lo porta
-# alla v9.6, l'ultima della serie 9, sul suo ramo LVGL_BRANCH (il tag v9.6.0
-# e i fix arrivati dopo). patches/lvglpkg e' per questo commit (0019-0020, 0022),
+LVGLPKG_COMMIT="04364528788e1d36a1bb1b008564f6bef764f3fc"
+# LVGL, il submodule di LvglPkg, che lo tiene a v9.6.0: il progetto lo porta
+# in testa al ramo LVGL_BRANCH della v9.6, l'ultima della serie 9 (il tag
+# v9.6.1 e i fix arrivati dopo). patches/lvglpkg e' per questo commit (0019-0020, 0022),
 # in tutti e due gli EDK2 (lvgl_pin); tools/upstream.sh lvgl dice i commit
 # nuovi del ramo e le release dopo
 LVGL_REPO="https://github.com/lvgl/lvgl.git"
 LVGL_BRANCH="release/v9.6"
-LVGL_COMMIT="776f4c4983aeaffa9cca2895845f7b3f59ad42da"
-LVGL_DESCRIBE="v9.6.0-47-g776f4c4983ae"
+LVGL_COMMIT="a750e259ae0b118083f711d581cda240a0216365"
+LVGL_DESCRIBE="v9.6.1-2-ga750e259ae0b"
 # Le righe di un defconfig per il payload dal package: un repository
 # "custom", a cui il Makefile di coreboot passa le opzioni dei fork come a
 # quello di MrChromebox (patch 0217), il tag stabile e la piattaforma del

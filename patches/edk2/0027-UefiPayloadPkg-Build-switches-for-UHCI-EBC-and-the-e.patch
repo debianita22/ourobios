@@ -20,17 +20,16 @@ tools/qemu-update.py; the defaults have no recorded test.
 
 Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  UefiPayloadPkg/UefiPayloadPkg.dsc |  7 +++++++
  UefiPayloadPkg/UefiPayloadPkg.fdf | 12 ++++++++++--
  2 files changed, 17 insertions(+), 2 deletions(-)
 
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index e70996dd6..0258a11f5 100644
+index c29aa44e9d..632196a427 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
-@@ -47,6 +47,9 @@
+@@ -49,6 +49,9 @@
    DEFINE BOOTSPLASH_IMAGE             = TRUE
    DEFINE NVME_ENABLE                  = TRUE
    DEFINE UFS_ENABLE                   = TRUE
@@ -40,7 +39,7 @@ index e70996dd6..0258a11f5 100644
    DEFINE CAPSULE_SUPPORT              = FALSE
    DEFINE LOCKBOX_SUPPORT              = FALSE
    DEFINE LOAD_OPTION_ROMS             = FALSE
-@@ -1336,7 +1339,9 @@
+@@ -1360,7 +1363,9 @@
  !endif
    MdeModulePkg/Universal/TimeDateSettingsDxe/TimeDateSettingsDxe.inf
    MdeModulePkg/Universal/PlatformDriOverrideDxe/PlatformDriOverrideDxe.inf
@@ -49,8 +48,8 @@ index e70996dd6..0258a11f5 100644
 +!endif
  
    UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf
-   UefiPayloadPkg/EcAcpiBatteryStatusDxe/EcAcpiBatteryStatusDxe.inf
-@@ -1415,7 +1420,9 @@
+   UefiPayloadPkg/CbfsPayloadAssetsDxe/CbfsPayloadAssetsDxe.inf {
+@@ -1443,7 +1448,9 @@
    #
    # Usb Support
    #
@@ -61,10 +60,10 @@ index e70996dd6..0258a11f5 100644
    MdeModulePkg/Bus/Pci/XhciDxe/XhciDxe.inf
    MdeModulePkg/Bus/Usb/UsbBusDxe/UsbBusDxe.inf
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index 17e662615..cd49f8922 100644
+index 41a85b19e9..b6ce6360b1 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
-@@ -348,7 +348,9 @@ INF LvglPkg/LvglSetupDxe/LvglSetupDxe.inf
+@@ -331,7 +331,9 @@ INF LvglPkg/LvglSetupDxe/LvglSetupDxe.inf
  INF MdeModulePkg/Universal/DisplayEngineDxe/DisplayEngineDxe.inf
  !endif
  INF MdeModulePkg/Universal/TimeDateSettingsDxe/TimeDateSettingsDxe.inf
@@ -73,8 +72,8 @@ index 17e662615..cd49f8922 100644
 +!endif
  INF UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf
  INF UefiPayloadPkg/EcAcpiBatteryStatusDxe/EcAcpiBatteryStatusDxe.inf
- 
-@@ -430,14 +432,18 @@ INF FatPkg/EnhancedFatDxe/Fat.inf
+ INF UefiPayloadPkg/CbfsPayloadAssetsDxe/CbfsPayloadAssetsDxe.inf
+@@ -414,14 +416,18 @@ INF FatPkg/EnhancedFatDxe/Fat.inf
  # Filesystem drivers
  #
  !if $(ARCH) == IA32
@@ -95,7 +94,7 @@ index 17e662615..cd49f8922 100644
  
  #
  # SD/eMMC Support
-@@ -464,7 +470,9 @@ INF  SecurityPkg/Tcg/Tcg2Config/Tcg2ConfigDxe.inf
+@@ -450,7 +456,9 @@ INF  SecurityPkg/Tcg/Tcg2Config/Tcg2ConfigDxe.inf
  #
  # Usb Support
  #

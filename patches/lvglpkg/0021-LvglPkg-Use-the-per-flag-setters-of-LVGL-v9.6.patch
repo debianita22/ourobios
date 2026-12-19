@@ -6,8 +6,9 @@ Subject: [PATCH] LvglPkg: Use the per-flag setters of LVGL v9.6
 LVGL v9.6 deprecates lv_obj_add_flag(), lv_obj_remove_flag() and
 lv_obj_has_flag() for a setter and a getter of each flag
 (lv_obj_set_hidden(), lv_obj_is_hidden() and the others), and v10
-removes them. 0020 kept the 54 calls of lv_port_indev.c and of the
-display engine with -Wno-deprecated-declarations.
+removes them. LvglPkg moved its own calls to them in ab3be27; 0020
+keeps the 48 calls that the setup's patches add to lv_port_indev.c and
+to the display engine with -Wno-deprecated-declarations.
 
 Call the setters and the getters instead, one for one. In v9.6,
 lv_obj_add_flag() and lv_obj_remove_flag() call those same setters,
@@ -19,18 +20,18 @@ user_flags. Both INF files drop -Wno-deprecated-declarations, so that
 a deprecated call stops the -Werror build again.
 
 TEST=LvglPkg.dsc builds with GCC -Werror (RELEASE, X64) and no
-warning; LvglSetupDxe.efi is the same, byte for byte.
+warning.
 ---
  Library/LvglLib/LvglLib.inf                   |  4 +-
- Library/LvglLib/lv_port_indev.c               | 12 +--
- LvglDisplayEngineDxe/LvglAptioChrome.c        | 18 ++--
+ Library/LvglLib/lv_port_indev.c               |  6 +-
+ LvglDisplayEngineDxe/LvglAptioChrome.c        | 18 ++---
  LvglDisplayEngineDxe/LvglDesktop.c            |  6 +-
  LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf |  5 --
- LvglDisplayEngineDxe/LvglFormRenderer.c       | 85 ++++++++++---------
- 6 files changed, 65 insertions(+), 65 deletions(-)
+ LvglDisplayEngineDxe/LvglFormRenderer.c       | 75 ++++++++++---------
+ 6 files changed, 57 insertions(+), 57 deletions(-)
 
 diff --git a/Library/LvglLib/LvglLib.inf b/Library/LvglLib/LvglLib.inf
-index 558b986..d22f86b 100644
+index 8427aad884..bdff1f56e5 100644
 --- a/Library/LvglLib/LvglLib.inf
 +++ b/Library/LvglLib/LvglLib.inf
 @@ -553,6 +553,4 @@
@@ -44,18 +45,9 @@ index 558b986..d22f86b 100644
 +  GCC:*_*_*_CC_FLAGS = -Wno-format -Wno-unused-but-set-variable
 \ No newline at end of file
 diff --git a/Library/LvglLib/lv_port_indev.c b/Library/LvglLib/lv_port_indev.c
-index 79340e4..4e727ed 100644
+index deba143c53..b0acd18f60 100644
 --- a/Library/LvglLib/lv_port_indev.c
 +++ b/Library/LvglLib/lv_port_indev.c
-@@ -156,7 +156,7 @@ find_scrollable_at_point (
-   if (hit == NULL) return NULL;
- 
-   for (lv_obj_t *o = hit; o != NULL; o = lv_obj_get_parent (o)) {
--    if (lv_obj_has_flag (o, LV_OBJ_FLAG_SCROLLABLE) &&
-+    if (lv_obj_is_scrollable (o) &&
-         lv_obj_get_scroll_top (o) + lv_obj_get_scroll_bottom (o) > 0)
-     {
-       return o;
 @@ -403,7 +403,7 @@ mouse_read (
      mLeftButton = FALSE;
      if (relative_pointer_read (hor_res, ver_res)) {
@@ -74,15 +66,6 @@ index 79340e4..4e727ed 100644
        mCursorVisible = FALSE;
      }
  
-@@ -452,7 +452,7 @@ mouse_read (
-     if (!mCursorVisible && (mCursorObj != NULL) &&
-         ((mLastCursorX != PrevX) || (mLastCursorY != PrevY) || mLeftButton))
-     {
--      lv_obj_clear_flag (mCursorObj, LV_OBJ_FLAG_HIDDEN);
-+      lv_obj_set_hidden (mCursorObj, false);
-       mCursorVisible = TRUE;
-     }
- 
 @@ -471,7 +471,7 @@ mouse_read (
    // A relative pointer (TrackPoint, touchpad) next to the absolute one.
    //
@@ -92,17 +75,8 @@ index 79340e4..4e727ed 100644
      mCursorVisible = TRUE;
    }
  
-@@ -666,7 +666,7 @@ void lv_port_indev_init (lv_display_t *disp)
-     //
-     mCursorObj     = cursor_obj;
-     mCursorVisible = FALSE;
--    lv_obj_add_flag (mCursorObj, LV_OBJ_FLAG_HIDDEN);
-+    lv_obj_set_hidden (mCursorObj, true);
- 
-     //
-     // Centre the cursor and zero the wheel accumulator.
 diff --git a/LvglDisplayEngineDxe/LvglAptioChrome.c b/LvglDisplayEngineDxe/LvglAptioChrome.c
-index 4edb928..1e3b6bb 100644
+index 4edb9281f0..1e3b6bbb60 100644
 --- a/LvglDisplayEngineDxe/LvglAptioChrome.c
 +++ b/LvglDisplayEngineDxe/LvglAptioChrome.c
 @@ -116,8 +116,8 @@ ChromeBox (
@@ -166,7 +140,7 @@ index 4edb928..1e3b6bb 100644
    DesktopBuild (Screen);
  #endif
 diff --git a/LvglDisplayEngineDxe/LvglDesktop.c b/LvglDisplayEngineDxe/LvglDesktop.c
-index 7de8576..848567a 100644
+index 7de85762c1..848567a04c 100644
 --- a/LvglDisplayEngineDxe/LvglDesktop.c
 +++ b/LvglDisplayEngineDxe/LvglDesktop.c
 @@ -198,9 +198,9 @@ DesktopBuild (
@@ -183,7 +157,7 @@ index 7de8576..848567a 100644
    }
  
 diff --git a/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf b/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
-index b266030..7f5dc45 100644
+index b266030926..7f5dc45dbb 100644
 --- a/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
 +++ b/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
 @@ -72,8 +72,3 @@
@@ -196,7 +170,7 @@ index b266030..7f5dc45 100644
 -  # the display engine uses; v10 removes it.
 -  GCC:*_*_*_CC_FLAGS = -Wno-deprecated-declarations
 diff --git a/LvglDisplayEngineDxe/LvglFormRenderer.c b/LvglDisplayEngineDxe/LvglFormRenderer.c
-index de5df29..4541592 100644
+index be703e1fa0..2da49ae28d 100644
 --- a/LvglDisplayEngineDxe/LvglFormRenderer.c
 +++ b/LvglDisplayEngineDxe/LvglFormRenderer.c
 @@ -44,10 +44,17 @@ STATIC lv_obj_t  *mContentPanel = NULL;
@@ -229,33 +203,6 @@ index de5df29..4541592 100644
  
    Label = lv_label_create (Square);
    lv_label_set_text (Label, Symbol);
-@@ -1055,7 +1062,7 @@ OnTextareaFocused (
-     mSession.OnScreenKb,
-     IsNumeric ? LV_KEYBOARD_MODE_NUMBER : LV_KEYBOARD_MODE_TEXT_LOWER
-     );
--  lv_obj_clear_flag (mSession.OnScreenKb, LV_OBJ_FLAG_HIDDEN);
-+  lv_obj_set_hidden (mSession.OnScreenKb, false);
-   lv_obj_move_foreground (mSession.OnScreenKb);
-   lv_obj_scroll_to_view (Ta, LV_ANIM_OFF);
- }
-@@ -1071,7 +1078,7 @@ OnTextareaDefocused (
-   }
- 
-   (VOID)Event;
--  lv_obj_add_flag (mSession.OnScreenKb, LV_OBJ_FLAG_HIDDEN);
-+  lv_obj_set_hidden (mSession.OnScreenKb, true);
-   lv_keyboard_set_textarea (mSession.OnScreenKb, NULL);
- }
- 
-@@ -1086,7 +1093,7 @@ OnKeyboardCancel (
-   }
- 
-   (VOID)Event;
--  lv_obj_add_flag (mSession.OnScreenKb, LV_OBJ_FLAG_HIDDEN);
-+  lv_obj_set_hidden (mSession.OnScreenKb, true);
-   lv_keyboard_set_textarea (mSession.OnScreenKb, NULL);
- }
- 
 @@ -1411,7 +1418,7 @@ CreateDialogShell (
    lv_obj_set_size (Shell->Overlay, LV_PCT (100), LV_PCT (100));
    lv_obj_set_style_bg_color (Shell->Overlay, lv_color_black (), 0);
@@ -301,15 +248,6 @@ index de5df29..4541592 100644
        return Obj;
      }
    }
-@@ -2992,7 +2999,7 @@ AddToNavGroup (
-   )
- {
-   lv_group_add_obj (Group, Widget);
--  lv_obj_remove_flag (Widget, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
-+  lv_obj_set_scroll_on_focus (Widget, false);
-   lv_obj_add_event_cb (Widget, OnNavFocused, LV_EVENT_FOCUSED, NULL);
-   lv_obj_add_event_cb (Widget, OnNavKey, LV_EVENT_KEY | LV_EVENT_PREPROCESS, Ctx);
-   if (Ctx != NULL) {
 @@ -3038,9 +3045,9 @@ CreateCard (
    lv_obj_set_style_border_width (Card, THEME_BORDER_PANE, 0);
    lv_obj_set_style_pad_all (Card, THEME_PAD_CARD, 0);
@@ -474,15 +412,6 @@ index de5df29..4541592 100644
  
    Label = lv_label_create (Column);
    lv_label_set_text (Label, Text != NULL ? Text : "Goto");
-@@ -5561,7 +5568,7 @@ LvglRenderForm (
-   lv_obj_set_size (mSession.OnScreenKb, LV_PCT (100), LV_PCT (40));
-   lv_obj_align (mSession.OnScreenKb, LV_ALIGN_BOTTOM_MID, 0, 0);
-   LvglThemeStyleKeyboard (mSession.OnScreenKb);
--  lv_obj_add_flag (mSession.OnScreenKb, LV_OBJ_FLAG_HIDDEN);
-+  lv_obj_set_hidden (mSession.OnScreenKb, true);
-   lv_obj_add_event_cb (mSession.OnScreenKb, OnKeyboardCancel, LV_EVENT_CANCEL, NULL);
-   //
-   // Don't add the keyboard to the form's nav group: it's mouse-only.
 -- 
 2.43.0
 

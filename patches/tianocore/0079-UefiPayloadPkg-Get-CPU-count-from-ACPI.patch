@@ -1,0 +1,212 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Patrick Rudolph <patrick.rudolph@9elements.com>
+Date: Sun, 22 Nov 2026 10:24:22 +0100
+Subject: [PATCH] UefiPayloadPkg: Get CPU count from ACPI
+
+[ouroBIOS: commit d3c63762f4c9 of MrChromebox's edk2, without the files
+that TianoCore's tree does not have (tools/edk2-import.py): 1 in
+edk2/OuroBiosPkg]
+
+Count the number of enabled APICs and set PCD
+PcdCpuBootLogicalProcessorNumber for CpuDxe. This allows skipping the
+fixed 50msec wait for an unknown number of processors to check in.
+
+Only processors with LOCAL_APIC_ENABLED are counted. CpuDxe treats
+PcdCpuBootLogicalProcessorNumber as the exact boot CPU count and waits
+until that many processors check in.
+
+TEST=Lenovo X220 boots 50msec faster.
+
+Signed-off-by: Patrick Rudolph <patrick.rudolph@9elements.com>
+Co-authored-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ UefiPayloadPkg/BlSupportDxe/BlSupportDxe.c    |  5 ++
+ UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf  |  1 +
+ .../Include/Guid/AcpiBoardInfoGuid.h          |  1 +
+ UefiPayloadPkg/UefiPayloadEntry/AcpiTable.c   | 80 +++++++++++++++++++
+ UefiPayloadPkg/UefiPayloadEntry/PrintHob.c    |  1 +
+ 5 files changed, 88 insertions(+)
+
+diff --git a/UefiPayloadPkg/BlSupportDxe/BlSupportDxe.c b/UefiPayloadPkg/BlSupportDxe/BlSupportDxe.c
+index 4d0d385e778a7474a1d38ce32c4df7eec02d5752..dbf34d52908b5b3d393a442129f3b746b6ab1dbe 100644
+--- a/UefiPayloadPkg/BlSupportDxe/BlSupportDxe.c
++++ b/UefiPayloadPkg/BlSupportDxe/BlSupportDxe.c
+@@ -62,6 +62,11 @@ BlDxeEntryPoint (
+     Status = PcdSet64S (PcdPciExpressBaseSize, AcpiBoardInfo->PcieBaseSize);
+     ASSERT_EFI_ERROR (Status);
+ 
++    if (AcpiBoardInfo->CpuCount != 0) {
++      Status = PcdSet32S (PcdCpuBootLogicalProcessorNumber, AcpiBoardInfo->CpuCount);
++      ASSERT_EFI_ERROR (Status);
++    }
++
+     if (AcpiBoardInfo->TPM12Present)
+     {
+       Size = sizeof (gEfiTpmDeviceInstanceTpm12Guid);
+diff --git a/UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf b/UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf
+index 731455f73fe9118dc10fac91badbbf95ef017f78..ef5c62b3bd3c96a2783a9b76f748669e8034dea0 100644
+--- a/UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf
++++ b/UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf
+@@ -70,6 +70,7 @@
+   gEfiMdePkgTokenSpaceGuid.PcdPciExpressBaseAddress
+   gEfiMdePkgTokenSpaceGuid.PcdPciExpressBaseSize
+   gEfiSecurityPkgTokenSpaceGuid.PcdTpmInstanceGuid        ## SOMETIMES_PRODUCES
++  gUefiCpuPkgTokenSpaceGuid.PcdCpuBootLogicalProcessorNumber  ## SOMETIMES_PRODUCES
+ 
+ [Pcd.AARCH64]
+   gEfiMdeModulePkgTokenSpaceGuid.PcdSerialRegisterBase
+diff --git a/UefiPayloadPkg/Include/Guid/AcpiBoardInfoGuid.h b/UefiPayloadPkg/Include/Guid/AcpiBoardInfoGuid.h
+index 4d60e9d394b40102ae9e82869c74e70b60436c14..648dab9dadec1fae43928d9a700d03c5e8ab5e64 100644
+--- a/UefiPayloadPkg/Include/Guid/AcpiBoardInfoGuid.h
++++ b/UefiPayloadPkg/Include/Guid/AcpiBoardInfoGuid.h
+@@ -26,4 +26,5 @@ typedef struct {
+   UINT64    PcieBaseSize;
+   UINT8     TPM20Present;
+   UINT8     TPM12Present;
++  UINT32    CpuCount;     ///< Number of enabled (x2)APICs in MADT, 0 if unknown
+ } ACPI_BOARD_INFO;
+diff --git a/UefiPayloadPkg/UefiPayloadEntry/AcpiTable.c b/UefiPayloadPkg/UefiPayloadEntry/AcpiTable.c
+index c501e762864db21682008dd660427a0641ebf623..99020ea88931a0de01bb242770758df09c615b3b 100644
+--- a/UefiPayloadPkg/UefiPayloadEntry/AcpiTable.c
++++ b/UefiPayloadPkg/UefiPayloadEntry/AcpiTable.c
+@@ -9,6 +9,67 @@
+ 
+ #include "UefiPayloadEntry.h"
+ 
++/**
++  Count the enabled processors described in the MADT.
++
++  Processor Local APIC and Processor Local x2APIC structures are counted when
++  they are enabled. An online-capable processor that is not enabled is not
++  running, and CpuDxe would wait for it to check in.
++
++  @param  Madt     Pointer to the MADT.
++
++  @return Number of enabled processors found in the MADT.
++**/
++STATIC
++UINT32
++CountMadtCpus (
++  IN EFI_ACPI_6_5_MULTIPLE_APIC_DESCRIPTION_TABLE_HEADER  *Madt
++  )
++{
++  UINT8                                          *Ptr;
++  UINT8                                          *End;
++  UINT8                                          Type;
++  UINT8                                          Length;
++  UINT32                                         Flags;
++  UINT32                                         Count;
++
++  Count = 0;
++  Ptr   = (UINT8 *)(Madt + 1);
++  End   = (UINT8 *)Madt + Madt->Header.Length;
++
++  //
++  // Every MADT interrupt controller structure starts with a UINT8 Type
++  // followed by a UINT8 Length.
++  //
++  while (Ptr + 2 <= End) {
++    Type   = Ptr[0];
++    Length = Ptr[1];
++    if ((Length < 2) || (Ptr + Length > End)) {
++      DEBUG ((DEBUG_WARN, "Malformed MADT entry at 0x%p\n", Ptr));
++      break;
++    }
++
++    Flags = 0;
++    if ((Type == EFI_ACPI_6_5_PROCESSOR_LOCAL_APIC) &&
++        (Length >= sizeof (EFI_ACPI_6_5_PROCESSOR_LOCAL_APIC_STRUCTURE)))
++    {
++      Flags = ReadUnaligned32 ((UINT32 *)(Ptr + OFFSET_OF (EFI_ACPI_6_5_PROCESSOR_LOCAL_APIC_STRUCTURE, Flags)));
++    } else if ((Type == EFI_ACPI_6_5_PROCESSOR_LOCAL_X2APIC) &&
++               (Length >= sizeof (EFI_ACPI_6_5_PROCESSOR_LOCAL_X2APIC_STRUCTURE)))
++    {
++      Flags = ReadUnaligned32 ((UINT32 *)(Ptr + OFFSET_OF (EFI_ACPI_6_5_PROCESSOR_LOCAL_X2APIC_STRUCTURE, Flags)));
++    }
++
++    if ((Flags & EFI_ACPI_6_5_LOCAL_APIC_ENABLED) != 0) {
++      Count++;
++    }
++
++    Ptr += Length;
++  }
++
++  return Count;
++}
++
+ /**
+   Find the board related info from ACPI table
+ 
+@@ -39,6 +100,7 @@ ParseAcpiInfo (
+   EFI_ACPI_MEMORY_MAPPED_ENHANCED_CONFIGURATION_SPACE_BASE_ADDRESS_ALLOCATION_STRUCTURE  *MmCfgBase;
+   UINTN                                                                                  TPM2TablePresent;
+   UINTN                                                                                  TCPATablePresent;
++  EFI_ACPI_6_5_MULTIPLE_APIC_DESCRIPTION_TABLE_HEADER                                    *Madt;
+ 
+   Rsdp = (EFI_ACPI_3_0_ROOT_SYSTEM_DESCRIPTION_POINTER *)(UINTN)AcpiTableBase;
+   DEBUG ((DEBUG_INFO, "Rsdp at 0x%p\n", Rsdp));
+@@ -52,6 +114,7 @@ ParseAcpiInfo (
+   //
+   Fadt     = NULL;
+   MmCfgHdr = NULL;
++  Madt     = NULL;
+   Rsdt     = (EFI_ACPI_DESCRIPTION_HEADER *)(UINTN)(Rsdp->RsdtAddress);
+   if (Rsdt != NULL) {
+     Entry32    = (UINT32 *)(Rsdt + 1);
+@@ -68,6 +131,11 @@ ParseAcpiInfo (
+         DEBUG ((DEBUG_INFO, "Found MM config address in Rsdt\n"));
+       }
+ 
++      if (*Signature == EFI_ACPI_6_5_MULTIPLE_APIC_DESCRIPTION_TABLE_SIGNATURE) {
++        Madt = (EFI_ACPI_6_5_MULTIPLE_APIC_DESCRIPTION_TABLE_HEADER *)Signature;
++        DEBUG ((DEBUG_INFO, "Found Madt in Rsdt\n"));
++      }
++
+       if (*Signature == EFI_ACPI_5_0_TRUSTED_COMPUTING_PLATFORM_2_TABLE_SIGNATURE) {
+         TPM2TablePresent = 1;
+       }
+@@ -97,6 +165,11 @@ ParseAcpiInfo (
+         DEBUG ((DEBUG_INFO, "Found MM config address in Xsdt\n"));
+       }
+ 
++      if (*Signature == EFI_ACPI_6_5_MULTIPLE_APIC_DESCRIPTION_TABLE_SIGNATURE) {
++        Madt = (EFI_ACPI_6_5_MULTIPLE_APIC_DESCRIPTION_TABLE_HEADER *)Signature;
++        DEBUG ((DEBUG_INFO, "Found Madt in Xsdt\n"));
++      }
++
+       if (*Signature == EFI_ACPI_5_0_TRUSTED_COMPUTING_PLATFORM_2_TABLE_SIGNATURE) {
+         TPM2TablePresent = 1;
+       }
+@@ -131,6 +204,12 @@ ParseAcpiInfo (
+     AcpiBoardInfo->PcieBaseSize    = 0;
+   }
+ 
++  if (Madt != NULL) {
++    AcpiBoardInfo->CpuCount = CountMadtCpus (Madt);
++  } else {
++    AcpiBoardInfo->CpuCount = 0;
++  }
++
+   DEBUG ((DEBUG_INFO, "PmCtrl  Reg 0x%lx\n", AcpiBoardInfo->PmCtrlRegBase));
+   DEBUG ((DEBUG_INFO, "PmTimer Reg 0x%lx\n", AcpiBoardInfo->PmTimerRegBase));
+   DEBUG ((DEBUG_INFO, "Reset   Reg 0x%lx\n", AcpiBoardInfo->ResetRegAddress));
+@@ -141,6 +220,7 @@ ParseAcpiInfo (
+   DEBUG ((DEBUG_INFO, "PcieBaseSize 0x%lx\n", AcpiBoardInfo->PcieBaseSize));
+   DEBUG ((DEBUG_INFO, "TPM 2.0 present %x\n", AcpiBoardInfo->TPM20Present));
+   DEBUG ((DEBUG_INFO, "TPM 1.2 present %x\n", AcpiBoardInfo->TPM12Present));
++  DEBUG ((DEBUG_INFO, "CPU count %u\n", AcpiBoardInfo->CpuCount));
+ 
+   return RETURN_SUCCESS;
+ }
+diff --git a/UefiPayloadPkg/UefiPayloadEntry/PrintHob.c b/UefiPayloadPkg/UefiPayloadEntry/PrintHob.c
+index 2211c6690e1c7f397b6cf5f3e217f1d0251ac481..9e656634e44206a2d1a00da2a788804543062d6c 100644
+--- a/UefiPayloadPkg/UefiPayloadEntry/PrintHob.c
++++ b/UefiPayloadPkg/UefiPayloadEntry/PrintHob.c
+@@ -147,6 +147,7 @@ PrintAcpiBoardInfoGuidHob (
+   DEBUG ((DEBUG_INFO, "   ResetRegAddress = 0x%lx\n", AcpBoardInfo->ResetRegAddress));
+   DEBUG ((DEBUG_INFO, "   PcieBaseAddress = 0x%lx\n", AcpBoardInfo->PcieBaseAddress));
+   DEBUG ((DEBUG_INFO, "   PcieBaseSize    = 0x%lx\n", AcpBoardInfo->PcieBaseSize));
++  DEBUG ((DEBUG_INFO, "   CpuCount        = %u\n", AcpBoardInfo->CpuCount));
+   return EFI_SUCCESS;
+ }
+ 

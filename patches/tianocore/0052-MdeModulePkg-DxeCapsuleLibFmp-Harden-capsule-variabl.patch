@@ -1,0 +1,202 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sean Rhodes <sean@starlabs.systems>
+Date: Thu, 12 Nov 2026 16:57:13 -0600
+Subject: [PATCH] MdeModulePkg/DxeCapsuleLibFmp: Harden capsule variable
+ cleanup
+
+[ouroBIOS: commit 8ded4c39d610 of MrChromebox's edk2, as it is]
+
+Enumerate capsule update variables safely, continue when progress init
+fails, and clear stale capsule variables before processing.
+
+Signed-off-by: Sean Rhodes <sean@starlabs.systems>
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ .../Library/DxeCapsuleLibFmp/DxeCapsuleLib.c  |   2 +-
+ .../DxeCapsuleLibFmp/DxeCapsuleProcessLib.c   |  10 ++
+ .../DxeCapsuleLibFmp/DxeCapsuleReportLib.c    | 108 +++++++++++++++---
+ 3 files changed, 101 insertions(+), 19 deletions(-)
+
+diff --git a/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleLib.c b/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleLib.c
+index e90747d80f94f17383b5de5fcbd16d4b34c99686..0f42f3661d2a30142a4491762ec46ebe57c2d826 100644
+--- a/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleLib.c
++++ b/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleLib.c
+@@ -1008,7 +1008,7 @@ SetFmpImageData (
+   ProgressCallback = UpdateImageProgress;
+   Status           = UpdateImageProgress (0);
+   if (EFI_ERROR (Status)) {
+-    ProgressCallback = NULL;
++    DEBUG ((DEBUG_WARN, "UpdateImageProgress(0) failed with %r; continuing capsule update\n", Status));
+   }
+ 
+   Status = Fmp->SetImage (
+diff --git a/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleProcessLib.c b/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleProcessLib.c
+index 88b28dbf38398f796c635717c7a36c9ba27f972f..84e90aae6bd3b6840a4444c84c3c4098361020dd 100644
+--- a/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleProcessLib.c
++++ b/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleProcessLib.c
+@@ -35,6 +35,14 @@
+ 
+ extern EDKII_FIRMWARE_MANAGEMENT_PROGRESS_PROTOCOL  *mFmpProgress;
+ 
++/**
++  Initialize capsule update variables.
++**/
++VOID
++InitCapsuleUpdateVariable (
++  VOID
++  );
++
+ /**
+   Return if this FMP is a system FMP or a device FMP, based upon CapsuleHeader.
+ 
+@@ -679,6 +687,8 @@ ProcessCapsules (
+ {
+   EFI_STATUS  Status;
+ 
++  InitCapsuleUpdateVariable ();
++
+   if (!mDxeCapsuleLibEndOfDxe) {
+     Status = ProcessTheseCapsules (TRUE);
+ 
+diff --git a/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleReportLib.c b/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleReportLib.c
+index 54a7b63dacd459191886f8b10a24f9e768fc999d..0b96e44b674f1c30e93f9d758043788c6ace5897 100644
+--- a/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleReportLib.c
++++ b/MdeModulePkg/Library/DxeCapsuleLibFmp/DxeCapsuleReportLib.c
+@@ -421,33 +421,105 @@ InitCapsuleLastVariable (
+ /**
+   Initialize capsule update variables.
+ **/
++STATIC
++BOOLEAN
++IsCapsuleUpdateVariableName (
++  IN CONST CHAR16  *VariableName
++  )
++{
++  UINTN  Index;
++  UINTN  PrefixLength;
++
++  PrefixLength = StrLen (EFI_CAPSULE_VARIABLE_NAME);
++  if (StrnCmp (VariableName, EFI_CAPSULE_VARIABLE_NAME, PrefixLength) != 0) {
++    return FALSE;
++  }
++
++  if (VariableName[PrefixLength] == L'\0') {
++    return TRUE;
++  }
++
++  for (Index = PrefixLength; VariableName[Index] != L'\0'; Index++) {
++    if ((VariableName[Index] < L'0') || (VariableName[Index] > L'9')) {
++      return FALSE;
++    }
++  }
++
++  return TRUE;
++}
++
++STATIC
++EFI_STATUS
++FindCapsuleUpdateVariable (
++  OUT CHAR16  **VariableName
++  )
++{
++  EFI_STATUS  Status;
++  EFI_GUID    VendorGuid;
++  CHAR16      *Name;
++  CHAR16      *NewName;
++  UINTN       AllocatedSize;
++  UINTN       NameSize;
++
++  *VariableName = NULL;
++  AllocatedSize = sizeof (CHAR16);
++  Name          = AllocateZeroPool (AllocatedSize);
++  if (Name == NULL) {
++    return EFI_OUT_OF_RESOURCES;
++  }
++
++  ZeroMem (&VendorGuid, sizeof (VendorGuid));
++  while (TRUE) {
++    NameSize = AllocatedSize;
++    Status   = gRT->GetNextVariableName (&NameSize, Name, &VendorGuid);
++    if (Status == EFI_BUFFER_TOO_SMALL) {
++      NewName = ReallocatePool (AllocatedSize, NameSize, Name);
++      if (NewName == NULL) {
++        FreePool (Name);
++        return EFI_OUT_OF_RESOURCES;
++      }
++
++      Name          = NewName;
++      AllocatedSize = NameSize;
++      continue;
++    }
++
++    if (EFI_ERROR (Status)) {
++      FreePool (Name);
++      return Status;
++    }
++
++    if (CompareGuid (&VendorGuid, &gEfiCapsuleVendorGuid) &&
++        IsCapsuleUpdateVariableName (Name))
++    {
++      *VariableName = Name;
++      return EFI_SUCCESS;
++    }
++  }
++}
++
+ VOID
+ InitCapsuleUpdateVariable (
+   VOID
+   )
+ {
+   EFI_STATUS  Status;
+-  UINTN       Index;
+-  CHAR16      CapsuleVarName[30];
+-  CHAR16      *TempVarName;
++  CHAR16      *CapsuleVarName;
+ 
+   //
+   // Clear all the capsule variables CapsuleUpdateData, CapsuleUpdateData1, CapsuleUpdateData2...
+   // as early as possible which will avoid the next time boot after the capsule update
+   // will still into the capsule loop
+   //
+-  StrCpyS (CapsuleVarName, sizeof (CapsuleVarName)/sizeof (CapsuleVarName[0]), EFI_CAPSULE_VARIABLE_NAME);
+-  TempVarName = CapsuleVarName + StrLen (CapsuleVarName);
+-  Index       = 0;
+   while (TRUE) {
+-    if (Index > 0) {
+-      UnicodeValueToStringS (
+-        TempVarName,
+-        sizeof (CapsuleVarName) - ((UINTN)TempVarName - (UINTN)CapsuleVarName),
+-        0,
+-        Index,
+-        0
+-        );
++    Status = FindCapsuleUpdateVariable (&CapsuleVarName);
++    if (Status == EFI_NOT_FOUND) {
++      break;
++    }
++
++    if (EFI_ERROR (Status)) {
++      DEBUG ((DEBUG_ERROR, "%a: Failed to enumerate capsule update variables: %r\n", __func__, Status));
++      break;
+     }
+ 
+     Status = gRT->SetVariable (
+@@ -458,13 +530,13 @@ InitCapsuleUpdateVariable (
+                     (VOID *)NULL
+                     );
+     if (EFI_ERROR (Status)) {
+-      //
+-      // There is no capsule variables, quit
+-      //
++      DEBUG ((DEBUG_ERROR, "%a: Failed to delete %s: %r\n", __func__, CapsuleVarName, Status));
++      FreePool (CapsuleVarName);
+       break;
+     }
+ 
+-    Index++;
++    DEBUG ((DEBUG_INFO, "%a: Deleted %s\n", __func__, CapsuleVarName));
++    FreePool (CapsuleVarName);
+   }
+ }
+ 

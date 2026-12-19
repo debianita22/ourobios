@@ -26,7 +26,7 @@ cannot write, pre-boot DMA protection) as well as what it has.
 
 diff --git a/UefiPayloadPkg/PlatformHstiDxe/PlatformHstiDxe.c b/UefiPayloadPkg/PlatformHstiDxe/PlatformHstiDxe.c
 new file mode 100644
-index 000000000..a5ec8f9fb
+index 0000000000..a5ec8f9fb7
 --- /dev/null
 +++ b/UefiPayloadPkg/PlatformHstiDxe/PlatformHstiDxe.c
 @@ -0,0 +1,499 @@
@@ -531,7 +531,7 @@ index 000000000..a5ec8f9fb
 +}
 diff --git a/UefiPayloadPkg/PlatformHstiDxe/PlatformHstiDxe.inf b/UefiPayloadPkg/PlatformHstiDxe/PlatformHstiDxe.inf
 new file mode 100644
-index 000000000..433cab561
+index 0000000000..433cab561a
 --- /dev/null
 +++ b/UefiPayloadPkg/PlatformHstiDxe/PlatformHstiDxe.inf
 @@ -0,0 +1,55 @@
@@ -591,10 +591,10 @@ index 000000000..433cab561
 +[Depex]
 +  gEdkiiVariablePolicyProtocolGuid AND gEfiVariableWriteArchProtocolGuid
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index 9fdf448c9..4c395bc19 100644
+index fec4ec31e1..aae51c14d8 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
-@@ -493,6 +493,7 @@
+@@ -497,6 +497,7 @@
    VarCheckLib|MdeModulePkg/Library/VarCheckLib/VarCheckLib.inf
    VariablePolicyLib|MdeModulePkg/Library/VariablePolicyLib/VariablePolicyLib.inf
    VariablePolicyHelperLib|MdeModulePkg/Library/VariablePolicyHelperLib/VariablePolicyHelperLib.inf
@@ -602,23 +602,26 @@ index 9fdf448c9..4c395bc19 100644
    VariableFlashInfoLib|MdeModulePkg/Library/BaseVariableFlashInfoLib/BaseVariableFlashInfoLib.inf
    CcExitLib|UefiCpuPkg/Library/CcExitLibNull/CcExitLibNull.inf
    AmdSvsmLib|UefiCpuPkg/Library/AmdSvsmLibNull/AmdSvsmLibNull.inf
-@@ -1359,6 +1360,7 @@
+@@ -1387,6 +1388,7 @@
  !endif
  !if $(VARIABLE_SUPPORT) == "EMU" || $(VARIABLE_SUPPORT) == "SMMSTORE" || $(VARIABLE_SUPPORT) == "SPI"
    UefiPayloadPkg/UserAuthPkg/UserAuthenticationDxe/UserAuthenticationDxe.inf
 +  UefiPayloadPkg/PlatformHstiDxe/PlatformHstiDxe.inf
  !if $(BOOTSPLASH_IMAGE)
    UefiPayloadPkg/BootSplashConfigDxe/BootSplashConfigDxe.inf
-   UefiPayloadPkg/CbfsPayloadAssetsDxe/CbfsPayloadAssetsDxe.inf {
+ !endif
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index f4abcb5b5..96da0c179 100644
+index 26b7d278a1..e68c084468 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
-@@ -350,6 +350,7 @@ INF MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
+@@ -334,6 +334,7 @@ INF MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
  INF MdeModulePkg/Universal/SetupBrowserDxe/SetupBrowserDxe.inf
  !if $(VARIABLE_SUPPORT) == "EMU" || $(VARIABLE_SUPPORT) == "SMMSTORE" || $(VARIABLE_SUPPORT) == "SPI"
  INF UefiPayloadPkg/UserAuthPkg/UserAuthenticationDxe/UserAuthenticationDxe.inf
 +INF UefiPayloadPkg/PlatformHstiDxe/PlatformHstiDxe.inf
  !if $(BOOTSPLASH_IMAGE)
  INF UefiPayloadPkg/BootSplashConfigDxe/BootSplashConfigDxe.inf
- INF UefiPayloadPkg/CbfsPayloadAssetsDxe/CbfsPayloadAssetsDxe.inf
+ !endif
+-- 
+2.43.0
+

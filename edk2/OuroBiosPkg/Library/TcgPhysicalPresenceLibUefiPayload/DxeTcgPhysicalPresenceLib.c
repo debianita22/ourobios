@@ -1397,7 +1397,7 @@ ExecutePendingTpmRequest (
   @retval other             Failed to process.
 
 **/
-EFI_STATUS
+VOID
 EFIAPI
 TcgPhysicalPresenceLibProcessRequest (
   VOID
@@ -1414,13 +1414,13 @@ TcgPhysicalPresenceLibProcessRequest (
 
   Status = gBS->LocateProtocol (&gEfiTcgProtocolGuid, NULL, (VOID **)&TcgProtocol);
   if (EFI_ERROR (Status)) {
-    return Status;
+    return;
   }
 
   Status = QemuTpmInitPPI12 ();
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_INFO, "[TPMPP] no PPI\n"));
-    return Status;
+    return;
   }
   
   //
@@ -1428,7 +1428,7 @@ TcgPhysicalPresenceLibProcessRequest (
   //
   if (GetBootModeHob () == BOOT_ON_S4_RESUME) {
     DEBUG ((DEBUG_INFO, "S4 Resume, Skip TPM PP process!\n"));
-    return EFI_SUCCESS;
+    return;
   }
   
   //
@@ -1453,7 +1453,7 @@ TcgPhysicalPresenceLibProcessRequest (
                               );
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "[TPM] Set physical presence flag failed, Status = %r\n", Status));
-      return Status;
+      return;
     }
   }
 
@@ -1499,7 +1499,7 @@ TcgPhysicalPresenceLibProcessRequest (
                       );
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "[TPM] Set physical presence variable failed, Status = %r\n", Status));
-      return Status;
+      return;
     }
   }
 
@@ -1520,7 +1520,7 @@ TcgPhysicalPresenceLibProcessRequest (
                       );
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "[TPM] Set physical presence variable failed, Status = %r\n", Status));
-      return Status;
+      return;
     }
   }
   DEBUG ((DEBUG_INFO, "[TPM] Flags=%x, PPRequest=%x\n", PpiFlags.PPFlags, TcgPpData.PPRequest));
@@ -1529,12 +1529,12 @@ TcgPhysicalPresenceLibProcessRequest (
     //
     // No operation request
     //
-    return EFI_SUCCESS;
+    return;
   }
 
   Status = GetTpmCapability (TcgProtocol, &LifetimeLock, &CmdEnable);
   if (EFI_ERROR (Status)) {
-    return Status;
+    return;
   }
 
   if (!CmdEnable) {
@@ -1542,12 +1542,12 @@ TcgPhysicalPresenceLibProcessRequest (
       //
       // physicalPresenceCMDEnable is locked, can't execute physical presence command.
       //
-      return EFI_DEVICE_ERROR;
+      return;
     }
 
     Status = TpmPhysicalPresence (TcgProtocol, TPM_PHYSICAL_PRESENCE_CMD_ENABLE);
     if (EFI_ERROR (Status)) {
-      return Status;
+      return;
     }
   }
 
@@ -1556,7 +1556,7 @@ TcgPhysicalPresenceLibProcessRequest (
   //
   Status = TpmPhysicalPresence (TcgProtocol, TPM_PHYSICAL_PRESENCE_PRESENT);
   if (EFI_ERROR (Status)) {
-    return Status;
+    return;
   }
 
   //
@@ -1570,7 +1570,7 @@ TcgPhysicalPresenceLibProcessRequest (
   //
   TpmPhysicalPresence (TcgProtocol, TPM_PHYSICAL_PRESENCE_NOTPRESENT | TPM_PHYSICAL_PRESENCE_LOCK);
   
-  return EFI_SUCCESS;
+  return;
 }
 
 /**

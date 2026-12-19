@@ -13,7 +13,6 @@ setup opens at that scale (tools/qemu-smoke.py at every build).
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  Library/LvglUiConfigLib/LvglUiConfigLib.c   | 2 +-
  Library/LvglUiConfigLib/LvglUiConfigLib.inf | 1 +
@@ -21,7 +20,7 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  3 files changed, 6 insertions(+), 1 deletion(-)
 
 diff --git a/Library/LvglUiConfigLib/LvglUiConfigLib.c b/Library/LvglUiConfigLib/LvglUiConfigLib.c
-index 2db5725..f1bb942 100644
+index 2db5725f6b..f1bb9427d9 100644
 --- a/Library/LvglUiConfigLib/LvglUiConfigLib.c
 +++ b/Library/LvglUiConfigLib/LvglUiConfigLib.c
 @@ -61,7 +61,7 @@ LvglUiConfigGetDefaults (
@@ -34,7 +33,7 @@ index 2db5725..f1bb942 100644
    Config->CenteredFrameHeightPct    = PcdGet8 (PcdLvglCenteredFrameHeightPct);
    Config->CenteredFrameAspectNum    = PcdGet8 (PcdLvglCenteredFrameAspectNum);
 diff --git a/Library/LvglUiConfigLib/LvglUiConfigLib.inf b/Library/LvglUiConfigLib/LvglUiConfigLib.inf
-index 9ef7769..f0fa92c 100644
+index 9ef77696fb..f0fa92cf74 100644
 --- a/Library/LvglUiConfigLib/LvglUiConfigLib.inf
 +++ b/Library/LvglUiConfigLib/LvglUiConfigLib.inf
 @@ -32,6 +32,7 @@
@@ -46,7 +45,7 @@ index 9ef7769..f0fa92c 100644
    gLvglPkgTokenSpaceGuid.PcdLvglCenteredFrameHeightPct
    gLvglPkgTokenSpaceGuid.PcdLvglCenteredFrameAspectNum
 diff --git a/LvglPkg.dec b/LvglPkg.dec
-index 4bff149..995fec9 100644
+index 4bff1490af..995fec9fbb 100644
 --- a/LvglPkg.dec
 +++ b/LvglPkg.dec
 @@ -50,3 +50,7 @@

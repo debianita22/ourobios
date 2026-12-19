@@ -1,0 +1,130 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sean Rhodes <sean@starlabs.systems>
+Date: Sun, 10 Jul 2022 19:23:59 +0100
+Subject: [PATCH] MdeModulePkg: Add Logo position PCD and BGRT support
+
+[ouroBIOS: commit 4b0f7d2c785d of MrChromebox's edk2, without the files
+that TianoCore's tree does not have (tools/edk2-import.py): 1 in
+edk2/OuroBiosPkg]
+
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ MdeModulePkg/Include/Protocol/PlatformLogo.h     | 3 ++-
+ MdeModulePkg/Library/BootLogoLib/BootLogoLib.c   | 5 +++++
+ MdeModulePkg/Library/BootLogoLib/BootLogoLib.inf | 3 +++
+ MdeModulePkg/Logo/Logo.c                         | 4 ++++
+ MdeModulePkg/Logo/LogoDxe.inf                    | 7 ++++---
+ MdeModulePkg/MdeModulePkg.dec                    | 6 ++++++
+ MdeModulePkg/MdeModulePkg.uni                    | 5 +++++
+ 7 files changed, 29 insertions(+), 4 deletions(-)
+
+diff --git a/MdeModulePkg/Include/Protocol/PlatformLogo.h b/MdeModulePkg/Include/Protocol/PlatformLogo.h
+index ea3dcefe9b057bbd5dc2e147c1e650349298e21f..bd7809b7a0e4ba72337185385391f8897b5b94af 100644
+--- a/MdeModulePkg/Include/Protocol/PlatformLogo.h
++++ b/MdeModulePkg/Include/Protocol/PlatformLogo.h
+@@ -28,7 +28,8 @@ typedef enum {
+   EdkiiPlatformLogoDisplayAttributeCenterBottom,
+   EdkiiPlatformLogoDisplayAttributeLeftBottom,
+   EdkiiPlatformLogoDisplayAttributeCenterLeft,
+-  EdkiiPlatformLogoDisplayAttributeCenter
++  EdkiiPlatformLogoDisplayAttributeCenter,
++  EdkiiPlatformLogoDisplayAttributeBGRTSpecification
+ } EDKII_PLATFORM_LOGO_DISPLAY_ATTRIBUTE;
+ 
+ /**
+diff --git a/MdeModulePkg/Library/BootLogoLib/BootLogoLib.c b/MdeModulePkg/Library/BootLogoLib/BootLogoLib.c
+index cba6f1983f645d83ec8eed5a1c74d4debe10ba94..f7df978552d6dc2a287c8ce5d6aeed0bf0fda9a0 100644
+--- a/MdeModulePkg/Library/BootLogoLib/BootLogoLib.c
++++ b/MdeModulePkg/Library/BootLogoLib/BootLogoLib.c
+@@ -172,6 +172,11 @@ BootLogoEnableLogo (
+         DestY = SizeOfY - Image.Height;
+         break;
+ 
++      case EdkiiPlatformLogoDisplayAttributeBGRTSpecification:
++        DestX = (SizeOfX - Image.Width) / 2;
++        DestY = (SizeOfY * 382) / 1000 - Image.Height / 2;
++        break;
++
+       default:
+         ASSERT (FALSE);
+         continue;
+diff --git a/MdeModulePkg/Library/BootLogoLib/BootLogoLib.inf b/MdeModulePkg/Library/BootLogoLib/BootLogoLib.inf
+index 03fd70451bc6dd04513dd8b7abf82519f4ac7e0d..9020f753379ac7bee55e853dffc900170ab838b2 100644
+--- a/MdeModulePkg/Library/BootLogoLib/BootLogoLib.inf
++++ b/MdeModulePkg/Library/BootLogoLib/BootLogoLib.inf
+@@ -46,3 +46,6 @@
+   gEdkiiBootLogo2ProtocolGuid                   ## SOMETIMES_CONSUMES
+   gEfiUserManagerProtocolGuid                   ## CONSUMES
+   gEdkiiPlatformLogoProtocolGuid                ## CONSUMES
++
++[Pcd]
++  gEfiMdeModulePkgTokenSpaceGuid.PcdFollowBGRTSpecification ## CONSUMES
+diff --git a/MdeModulePkg/Logo/Logo.c b/MdeModulePkg/Logo/Logo.c
+index be97eec0f810eb3dfe6167c8d5ec62e7289f4c27..99a27597ce94aaeb173bc9b43b613b7c2906b5b4 100644
+--- a/MdeModulePkg/Logo/Logo.c
++++ b/MdeModulePkg/Logo/Logo.c
+@@ -153,6 +153,10 @@ GetImage (
+     return EFI_NOT_FOUND;
+   }
+ 
++  if (FixedPcdGetBool (PcdFollowBGRTSpecification)) {
++    mLogos[Current].Attribute = EdkiiPlatformLogoDisplayAttributeBGRTSpecification;
++  }
++
+   (*Instance)++;
+   *Attribute = mLogos[Current].Attribute;
+   *OffsetX   = mLogos[Current].OffsetX;
+diff --git a/MdeModulePkg/Logo/LogoDxe.inf b/MdeModulePkg/Logo/LogoDxe.inf
+index f919cc747dcd3466b069fec720ae88b496ea5b3e..289e643421e7fe2080da5cbe958b262faf88a15a 100644
+--- a/MdeModulePkg/Logo/LogoDxe.inf
++++ b/MdeModulePkg/Logo/LogoDxe.inf
+@@ -52,15 +52,16 @@
+   UefiBootServicesTableLib
+   UefiDriverEntryPoint
+ 
+-[Pcd]
+-  gEfiMdeModulePkgTokenSpaceGuid.PcdLogoFileGuid ## CONSUMES
+-
+ [Protocols]
+   gEfiHiiDatabaseProtocolGuid        ## CONSUMES
+   gEfiHiiImageExProtocolGuid         ## CONSUMES
+   gEfiHiiPackageListProtocolGuid     ## CONSUMES
+   gEdkiiPlatformLogoProtocolGuid     ## PRODUCES
+ 
++[Pcd]
++  gEfiMdeModulePkgTokenSpaceGuid.PcdLogoFileGuid ## CONSUMES
++  gEfiMdeModulePkgTokenSpaceGuid.PcdFollowBGRTSpecification ## CONSUMES
++
+ [Depex]
+   gEfiHiiDatabaseProtocolGuid AND
+   gEfiHiiImageExProtocolGuid
+diff --git a/MdeModulePkg/MdeModulePkg.dec b/MdeModulePkg/MdeModulePkg.dec
+index c93f618cda0a46a3d2f599704a23421db446b4c3..bc94aae8175232889980d37b42901ebcc6512007 100644
+--- a/MdeModulePkg/MdeModulePkg.dec
++++ b/MdeModulePkg/MdeModulePkg.dec
+@@ -2413,6 +2413,12 @@
+   # @Prompt Logo FFS file GUID.
+   gEfiMdeModulePkgTokenSpaceGuid.PcdLogoFileGuid|{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}|VOID*|0x1000002C
+ 
++  ## This PCD sets the position of the Boot Logo.
++  #   TRUE  - The Logo is positioned according to the BGRT specification.
++  #   FALSE - The logo is positioned in the center of the screen.
++  # @ Prompt This position of the boot logo
++  gEfiMdeModulePkgTokenSpaceGuid.PcdFollowBGRTSpecification|FALSE|BOOLEAN|0x10000036
++
+ [PcdsPatchableInModule]
+   ## Specify memory size with page number for PEI code when
+   #  Loading Module at Fixed Address feature is enabled.
+diff --git a/MdeModulePkg/MdeModulePkg.uni b/MdeModulePkg/MdeModulePkg.uni
+index 18bc652240e5874dbc3c1daa4ff810fbebd5c5b8..ba70ee1e74bd0270ef18d05a117e165860431706 100644
+--- a/MdeModulePkg/MdeModulePkg.uni
++++ b/MdeModulePkg/MdeModulePkg.uni
+@@ -1367,3 +1367,8 @@
+ #string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdLogoFileGuid_HELP   #language en-US "Specifies the GUID of the logo file to be loaded from firmware volume.<BR><BR>\n"
+                                                                                    "If set to zero GUID (default), the embedded HII logo is used.<BR>\n"
+                                                                                    "If set to a non-zero GUID, the logo is loaded from the firmware volume file with the specified GUID.<BR>"
++
++#string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdFollowBGRTSpecification_PROMPT #language en-US "The position of the Boot Logo"
++
++#string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdFollowBGRTSpecification_HELP   #language en-US "Sets the position of the Logo. When set to true, the Logo is positioned according to the"
++                                                                                             " BGRT specification, 38.2% from the top of the screen."

@@ -20,10 +20,10 @@ returns is a copy that the caller frees (MrChromebox's 7990a4a9ce76).
  1 file changed, 11 insertions(+), 2 deletions(-)
 
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-index e02d4a9c0..3e37f6d5a 100644
+index cc822d0ab2..ecf9a632da 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-@@ -782,6 +782,7 @@ PlatformBootManagerAfterConsole (
+@@ -783,6 +783,7 @@ PlatformBootManagerAfterConsole (
    EFI_GRAPHICS_OUTPUT_BLT_PIXEL  Black;
    EFI_GRAPHICS_OUTPUT_BLT_PIXEL  White;
    EFI_STATUS                     Status;
@@ -31,8 +31,8 @@ index e02d4a9c0..3e37f6d5a 100644
  
    Black.Blue = Black.Green = Black.Red = Black.Reserved = 0;
    White.Blue = White.Green = White.Red = White.Reserved = 0xFF;
-@@ -814,9 +815,17 @@ PlatformBootManagerAfterConsole (
-   }
+@@ -816,9 +817,17 @@ PlatformBootManagerAfterConsole (
+   Tcg2PhysicalPresenceLibProcessRequest (NULL);
  
    //
 -  // Register UEFI Shell

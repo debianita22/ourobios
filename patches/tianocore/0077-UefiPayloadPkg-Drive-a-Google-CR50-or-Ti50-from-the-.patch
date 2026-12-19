@@ -1,0 +1,574 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matt DeVillier <matt.devillier@gmail.com>
+Date: Wed, 16 Dec 2026 18:08:49 -0600
+Subject: [PATCH] UefiPayloadPkg: Drive a Google CR50 or Ti50 from the coreboot
+ table
+
+[ouroBIOS: commit 79ac5e85a5b3 of MrChromebox's edk2, without the files
+that TianoCore's tree does not have (tools/edk2-import.py): 4 in
+edk2/OuroBiosPkg, with the declarations that OuroBiosPkg.dec has left
+out]
+
+The stock TPM driver probes the MMIO device at 0xFED40000 and hangs
+when that device is absent. Read the FIFO controller coreboot probed
+and use it for TPM 2.0. SHA-256 only. TPM 1.2 stays available for
+other builds and is left out when the GSC driver is selected.
+Release locality before ExitBootServices.
+
+TEST=google/screebo boots to Linux with nonzero PCRs 2, 4, and 7.
+
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+diff --git a/UefiPayloadPkg/Include/Coreboot.h b/UefiPayloadPkg/Include/Coreboot.h
+index fde53c1669c3ee237d94c508f58ef680707472ef..1ed3f8b37f0f9dbf3f8d779b7f0f094fef5eb765 100644
+--- a/UefiPayloadPkg/Include/Coreboot.h
++++ b/UefiPayloadPkg/Include/Coreboot.h
+@@ -397,4 +397,33 @@ struct cb_tpm_physical_presence {
+ 	UINT8 ppi_version;	/* BCD encoded */
+ } __attribute__((packed));
+ 
++#define CB_TAG_TPM_FIFO  0x004c
++
++/*
++ * FIFO TPM coreboot probed. Layout matches struct lb_tpm_fifo.
++ * link: 1 I2C, 2 SPI. ctrl: 1 DesignWare I2C, 2 Intel GSPI.
++ * ready: 0 none, 1 I/O port, 2 MMIO. device is the 7-bit I2C address
++ * or the SPI chip select. i2c and spi occupy the same bytes.
++ */
++struct cb_tpm_fifo {
++	UINT32 tag;
++	UINT32 size;
++	UINT8 link;
++	UINT8 ctrl;
++	UINT8 ready;
++	UINT8 reserved;
++	UINT64 mmio;
++	UINT32 device;
++	union {
++		struct {
++			UINT32 cs_assert;
++			UINT32 cs_deassert;
++		} spi;
++		struct {
++			UINT32 addr;
++			UINT32 mask;
++		} i2c;
++	};
++} __attribute__((packed));
++
+ #endif // _COREBOOT_PEI_H_INCLUDED_
+diff --git a/UefiPayloadPkg/Include/Guid/TpmFifoHob.h b/UefiPayloadPkg/Include/Guid/TpmFifoHob.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..6fc6408dcf450e1af60155410549a1f0304ecfbf
+--- /dev/null
++++ b/UefiPayloadPkg/Include/Guid/TpmFifoHob.h
+@@ -0,0 +1,47 @@
++/** @file
++  Handoff of the FIFO TPM controller coreboot probed.
++
++  Link selects the register protocol and Ctrl the transfer routine.
++  Ready is the I2C IRQ kind: 0 none, 1 I/O port (write Mask to Addr to
++  clear), 2 MMIO (write the register back with bit 29 clear). Addr 0
++  means there is no IRQ and the driver waits 20 ms. Spi and I2c occupy
++  the same bytes; Spi holds the Intel GSPI chip-select register images.
++
++  Copyright (c) 2026, MrChromebox.
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++**/
++
++#ifndef TPM_FIFO_HOB_H_
++#define TPM_FIFO_HOB_H_
++
++#define TPM_FIFO_LINK_I2C         1
++#define TPM_FIFO_LINK_SPI         2
++#define TPM_FIFO_CTRL_DW_I2C      1
++#define TPM_FIFO_CTRL_INTEL_GSPI  2
++#define TPM_FIFO_READY_NONE       0
++#define TPM_FIFO_READY_IO         1
++#define TPM_FIFO_READY_MMIO       2
++#define TPM_FIFO_READY_MMIO_WAKE  (1u << 29)
++
++typedef struct {
++  UINT8     Link;
++  UINT8     Ctrl;
++  UINT8     Ready;
++  UINT8     Reserved;
++  UINT64    Mmio;
++  UINT32    Device;
++  union {
++    struct {
++      UINT32    CsAssert;
++      UINT32    CsDeassert;
++    } Spi;
++    struct {
++      UINT32    Addr;
++      UINT32    Mask;
++    } I2c;
++  };
++} TPM_FIFO_INFO;
++
++extern EFI_GUID  gUefiPayloadTpmFifoHobGuid;
++
++#endif
+diff --git a/UefiPayloadPkg/Include/Library/BlParseLib.h b/UefiPayloadPkg/Include/Library/BlParseLib.h
+index da490e195ce1df07c4eb9aa64c6427eff6184713..c31c8a4b6763db1a1489a37c471f0154f61f682a 100644
+--- a/UefiPayloadPkg/Include/Library/BlParseLib.h
++++ b/UefiPayloadPkg/Include/Library/BlParseLib.h
+@@ -19,6 +19,7 @@
+ #include <UniversalPayload/SmbiosTable.h>
+ #include <Guid/TcgPhysicalPresenceGuid.h>
+ #include <Guid/BootMediaInfoGuid.h>
++#include <Guid/TpmFifoHob.h>
+ 
+ #define GET_BOOTLOADER_PARAMETER()  PcdGet64 (PcdBootloaderParameter)
+ 
+@@ -230,3 +231,38 @@ EFIAPI
+ ParseBootMediaInfo (
+   OUT BOOT_MEDIA_INFO  *BootMediaInfo
+   );
++
++/**
++  Find a CBMEM entry by id.
++
++  @param  TableId            CBMEM id to search for.
++  @param  MemTable           Base of the entry, if found.
++  @param  MemTableSize       Size of the entry, if found.
++
++  @retval RETURN_SUCCESS     The entry was found.
++  @retval RETURN_INVALID_PARAMETER  MemTable is NULL.
++  @retval RETURN_NOT_FOUND   No entry with this id.
++**/
++RETURN_STATUS
++EFIAPI
++ParseCbMemTable (
++  IN  UINT32  TableId,
++  OUT VOID    **MemTable,
++  OUT UINT32  *MemTableSize
++  );
++
++/**
++  Find the FIFO TPM controller coreboot probed.
++
++  @param  Info                   Controller description, if found.
++
++  @retval RETURN_SUCCESS            The record was found.
++  @retval RETURN_INVALID_PARAMETER  Info is NULL.
++  @retval RETURN_NOT_FOUND          The record is absent.
++
++**/
++RETURN_STATUS
++EFIAPI
++ParseTpmFifoInfo (
++  OUT TPM_FIFO_INFO  *Info
++  );
+diff --git a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
+index e8ee6c2691220fd1af3ef2a490abbf7fa4f3e8b4..a575cafb85a8c90890d40eb2b9d11f294ee7580d 100644
+--- a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
++++ b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
+@@ -402,6 +402,7 @@ FindCbMemTable (
+ 
+ **/
+ RETURN_STATUS
++EFIAPI
+ ParseCbMemTable (
+   IN  UINT32  TableId,
+   OUT VOID    **MemTable,
+@@ -1158,3 +1159,51 @@ ParseBootMediaInfo (
+ 
+   return RETURN_SUCCESS;
+ }
++
++/**
++  Find the FIFO TPM controller coreboot probed.
++
++  @param  Info                   Controller description, if found.
++
++  @retval RETURN_SUCCESS            The record was found.
++  @retval RETURN_INVALID_PARAMETER  Info is NULL.
++  @retval RETURN_NOT_FOUND          The record is absent.
++**/
++STATIC_ASSERT (sizeof (struct cb_tpm_fifo) == 32, "cb_tpm_fifo must match lb_tpm_fifo");
++
++RETURN_STATUS
++EFIAPI
++ParseTpmFifoInfo (
++  OUT TPM_FIFO_INFO  *Info
++  )
++{
++  struct cb_tpm_fifo  *Record;
++
++  if (Info == NULL) {
++    return RETURN_INVALID_PARAMETER;
++  }
++
++  Record = FindCbTag (CB_TAG_TPM_FIFO);
++  if ((Record == NULL) || (Record->size < sizeof (*Record)) || (Record->mmio == 0)) {
++    return RETURN_NOT_FOUND;
++  }
++
++  Info->Link     = Record->link;
++  Info->Ctrl     = Record->ctrl;
++  Info->Ready    = Record->ready;
++  Info->Reserved = 0;
++  Info->Mmio     = Record->mmio;
++  Info->Device   = Record->device;
++  /* i2c and spi share these bytes. The consumer picks the arm from Link. */
++  Info->I2c.Addr = Record->i2c.addr;
++  Info->I2c.Mask = Record->i2c.mask;
++  DEBUG ((
++    DEBUG_INFO,
++    "TPM FIFO: link %u ctrl %u mmio 0x%lx device 0x%x\n",
++    Info->Link,
++    Info->Ctrl,
++    Info->Mmio,
++    Info->Device
++    ));
++  return RETURN_SUCCESS;
++}
+diff --git a/UefiPayloadPkg/Library/SblParseLib/SblParseLib.c b/UefiPayloadPkg/Library/SblParseLib/SblParseLib.c
+index 6c2b95a82b9a0e0292927dc5750ec61585df0a80..bd103d2fdbb2030fc1ff18dcc814149c11c5542b 100644
+--- a/UefiPayloadPkg/Library/SblParseLib/SblParseLib.c
++++ b/UefiPayloadPkg/Library/SblParseLib/SblParseLib.c
+@@ -399,3 +399,49 @@ ParseBootMediaInfo (
+ {
+   return RETURN_NOT_FOUND;
+ }
++
++/**
++  Find a CBMEM entry by id.
++
++  Slim Bootloader has no CBMEM.
++
++  @retval RETURN_NOT_FOUND  Always.
++**/
++RETURN_STATUS
++EFIAPI
++ParseCbMemTable (
++  IN  UINT32  TableId,
++  OUT VOID    **MemTable,
++  OUT UINT32  *MemTableSize
++  )
++{
++  (VOID)TableId;
++  if (MemTable == NULL) {
++    return RETURN_INVALID_PARAMETER;
++  }
++
++  *MemTable = NULL;
++  if (MemTableSize != NULL) {
++    *MemTableSize = 0;
++  }
++
++  return RETURN_NOT_FOUND;
++}
++
++/**
++  Slim Bootloader does not publish a FIFO TPM handoff.
++
++  @retval RETURN_NOT_FOUND  Always, unless Info is NULL.
++**/
++RETURN_STATUS
++EFIAPI
++ParseTpmFifoInfo (
++  OUT TPM_FIFO_INFO  *Info
++  )
++{
++  if (Info == NULL) {
++    return RETURN_INVALID_PARAMETER;
++  }
++
++  return RETURN_NOT_FOUND;
++}
+diff --git a/UefiPayloadPkg/UefiPayloadEntry/Tpm2LogHob.c b/UefiPayloadPkg/UefiPayloadEntry/Tpm2LogHob.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..ccbf3a2517f2b50d4ba1989d10382e236d91d5f0
+--- /dev/null
++++ b/UefiPayloadPkg/UefiPayloadEntry/Tpm2LogHob.c
+@@ -0,0 +1,192 @@
++/** @file
++  Publish coreboot's TPM 2.0 measurements as TCG event HOBs.
++
++  coreboot stores the log in CBMEM (id "TPM2") as a TCG Spec ID header plus
++  fixed-size entries and a "CBT2" vendor trailer. Tcg2Dxe replays
++  gTcgEvent2EntryHobGuid HOBs into the log it serves to the OS. Each entry's
++  digest is copied unchanged, because that is the digest coreboot extended.
++
++  Copyright (c) 2026, MrChromebox.
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++**/
++
++#include <IndustryStandard/Tpm20.h>
++#include <Library/BaseLib.h>
++#include <Library/BaseMemoryLib.h>
++#include <Library/BlParseLib.h>
++#include <Library/DebugLib.h>
++#include <Library/HobLib.h>
++#include <Guid/TcgEventHob.h>
++
++#define CBMEM_ID_TPM2_TCG_LOG     0x54504d32
++#define COREBOOT_TPM2_LOG_MAGIC   0x32544243
++#define COREBOOT_TPM2_LOG_DATA_MAX  50
++
++#pragma pack(1)
++typedef struct {
++  UINT8     Reserved;
++  UINT8     VersionMajor;
++  UINT8     VersionMinor;
++  UINT32    Magic;
++  UINT16    MaxEntries;
++  UINT16    NumEntries;
++  UINT32    EntrySize;
++} COREBOOT_TPM2_LOG_VENDOR;
++#pragma pack()
++
++STATIC
++UINT32
++ReadU32 (
++  IN CONST UINT8  *Ptr
++  )
++{
++  UINT32  Value;
++
++  CopyMem (&Value, Ptr, sizeof (Value));
++  return Value;
++}
++
++STATIC
++UINT16
++ReadU16 (
++  IN CONST UINT8  *Ptr
++  )
++{
++  UINT16  Value;
++
++  CopyMem (&Value, Ptr, sizeof (Value));
++  return Value;
++}
++
++/**
++  Turn one coreboot log entry into the TCG_PCR_EVENT2 layout Tcg2Dxe expects.
++**/
++STATIC
++VOID
++PublishTpm2LogEntry (
++  IN CONST UINT8  *Entry,
++  IN UINT32       EntrySize,
++  IN UINT16       DigestSize
++  )
++{
++  UINT32  DigestCount;
++  UINT16  Alg;
++  UINT32  EventSize;
++  UINT32  HobSize;
++  UINT32  DataOffset;
++  UINT8   Hob[8 + 4 + 2 + SHA256_DIGEST_SIZE + 4 + COREBOOT_TPM2_LOG_DATA_MAX];
++  UINT8   *Cursor;
++  VOID    *HobData;
++
++  DigestCount = ReadU32 (Entry + 8);
++  Alg         = ReadU16 (Entry + 12);
++  if ((DigestCount != 1) || (Alg != TPM_ALG_SHA256) || (DigestSize != SHA256_DIGEST_SIZE)) {
++    return;
++  }
++
++  DataOffset = 14 + DigestSize;
++  if ((DataOffset + sizeof (UINT32)) > EntrySize) {
++    return;
++  }
++
++  EventSize = ReadU32 (Entry + DataOffset);
++  if ((EventSize > COREBOOT_TPM2_LOG_DATA_MAX) ||
++      ((DataOffset + sizeof (UINT32) + EventSize) > EntrySize))
++  {
++    return;
++  }
++
++  Cursor = Hob;
++  CopyMem (Cursor, Entry, 8);
++  Cursor += 8;
++  WriteUnaligned32 ((UINT32 *)Cursor, 1);
++  Cursor += sizeof (UINT32);
++  WriteUnaligned16 ((UINT16 *)Cursor, TPM_ALG_SHA256);
++  Cursor += sizeof (UINT16);
++  CopyMem (Cursor, Entry + 14, DigestSize);
++  Cursor += DigestSize;
++  WriteUnaligned32 ((UINT32 *)Cursor, EventSize);
++  Cursor += sizeof (UINT32);
++  CopyMem (Cursor, Entry + DataOffset + sizeof (UINT32), EventSize);
++  Cursor  += EventSize;
++
++  HobSize = (UINT32)(Cursor - Hob);
++  HobData = BuildGuidHob (&gTcgEvent2EntryHobGuid, HobSize);
++  if (HobData == NULL) {
++    return;
++  }
++
++  CopyMem (HobData, Hob, HobSize);
++}
++
++/**
++  Find the coreboot TPM 2.0 log and publish one HOB per measurement.
++
++  Tcg2Dxe writes its own Spec ID event, so the header is not republished.
++**/
++VOID
++EFIAPI
++BuildCorebootTpm2EventHobs (
++  VOID
++  )
++{
++  VOID                      *Table;
++  UINT32                    TableSize;
++  CONST UINT8               *Base;
++  UINT32                    NumAlg;
++  UINT32                    Offset;
++  UINT8                     VendorInfoSize;
++  UINT16                    DigestSize;
++  UINT16                    Index;
++  COREBOOT_TPM2_LOG_VENDOR  Vendor;
++
++  if (EFI_ERROR (ParseCbMemTable (CBMEM_ID_TPM2_TCG_LOG, &Table, &TableSize))) {
++    return;
++  }
++
++  Base = (CONST UINT8 *)Table;
++  if ((TableSize < 80) || (CompareMem (Base + 32, "Spec ID Event03", 16) != 0)) {
++    return;
++  }
++
++  NumAlg = ReadU32 (Base + 56);
++  if ((NumAlg == 0) || (NumAlg > 4)) {
++    return;
++  }
++
++  Offset = 60 + (NumAlg * 4);
++  if (Offset >= TableSize) {
++    return;
++  }
++
++  DigestSize     = ReadU16 (Base + 62);
++  VendorInfoSize = Base[Offset];
++  if ((VendorInfoSize < sizeof (Vendor)) || ((Offset + 1 + VendorInfoSize) > TableSize)) {
++    return;
++  }
++
++  CopyMem (&Vendor, Base + Offset + 1, sizeof (Vendor));
++  if (Vendor.Magic != COREBOOT_TPM2_LOG_MAGIC) {
++    return;
++  }
++
++  if ((Vendor.EntrySize == 0) || (Vendor.NumEntries > 128)) {
++    return;
++  }
++
++  Offset = Offset + 1 + VendorInfoSize;
++  for (Index = 0; Index < Vendor.NumEntries; Index++) {
++    if ((Offset + Vendor.EntrySize) > TableSize) {
++      break;
++    }
++
++    if (Vendor.EntrySize < (UINT32)(14 + DigestSize + sizeof (UINT32))) {
++      break;
++    }
++
++    PublishTpm2LogEntry (Base + Offset, Vendor.EntrySize, DigestSize);
++    Offset += Vendor.EntrySize;
++  }
++
++  DEBUG ((DEBUG_INFO, "TPM: published coreboot log entries (%u)\n", Index));
++}
+diff --git a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c
+index b01b931f3dc86427ee1d96b587b6c83ec137d8eb..d73767c2322e79a3391e46640a4ad328a926aa80 100644
+--- a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c
++++ b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c
+@@ -353,6 +353,8 @@ BuildHobFromBl (
+   FIRMWARE_INFO                     *NewFirmwareInfo;
+   TCG_PHYSICAL_PRESENCE_INFO        PhysicalPresenceInfo;
+   TCG_PHYSICAL_PRESENCE_INFO        *NewPhysicalPresenceInfo;
++  TPM_FIFO_INFO                     TpmFifo;
++  TPM_FIFO_INFO                     *NewTpmFifo;
+   BOOT_MEDIA_INFO                   BootMediaInfo;
+   BOOT_MEDIA_INFO                   *NewBootMediaInfo;
+   EFI_PEI_GRAPHICS_INFO_HOB         GfxInfo;
+@@ -445,6 +447,21 @@ BuildHobFromBl (
+     DEBUG ((DEBUG_INFO, "Created Tcg Physical Presence info hob\n"));
+   }
+ 
++  //
++  // Continue coreboot's TPM 2.0 event log into the HOBs Tcg2Dxe replays.
++  //
++  BuildCorebootTpm2EventHobs ();
++
++  //
++  // Hand the probed FIFO TPM controller to the GSC device library.
++  //
++  Status = ParseTpmFifoInfo (&TpmFifo);
++  if (!EFI_ERROR (Status)) {
++    NewTpmFifo = BuildGuidHob (&gUefiPayloadTpmFifoHobGuid, sizeof (TpmFifo));
++    ASSERT (NewTpmFifo != NULL);
++    CopyMem (NewTpmFifo, &TpmFifo, sizeof (TpmFifo));
++  }
++
+   //
+   // Create guid hob for boot media (CBFS) information
+   //
+diff --git a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.h b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.h
+index 0d609201426e9e943453c64400fb828d251d8cc0..4274a4131d586d7abfef44b6b4091c76db66173d 100644
+--- a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.h
++++ b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.h
+@@ -282,3 +282,12 @@ EFIAPI
+ InitializeFloatingPointUnits (
+   VOID
+   );
++
++/**
++  Publish coreboot TPM 2.0 measurements as TCG event HOBs.
++**/
++VOID
++EFIAPI
++BuildCorebootTpm2EventHobs (
++  VOID
++  );
+diff --git a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.inf b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.inf
+index b4f5768f21cf532ce26ce65c31fd53f174d75a21..4cdac6a5c81a2bb5bb31d598e4cbe10233ed087f 100644
+--- a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.inf
++++ b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.inf
+@@ -25,6 +25,7 @@
+   UefiPayloadEntry.c
+   LoadDxeCore.c
+   AcpiTable.c
++  Tpm2LogHob.c
+ 
+ [Sources.Ia32]
+   X64/VirtualMemory.h
+@@ -43,6 +44,7 @@
+ [Packages]
+   MdePkg/MdePkg.dec
+   MdeModulePkg/MdeModulePkg.dec
++  SecurityPkg/SecurityPkg.dec
+   UefiCpuPkg/UefiCpuPkg.dec
+   UefiPayloadPkg/UefiPayloadPkg.dec
+ 
+@@ -73,6 +75,8 @@
+   gEfiFirmwareInfoHobGuid
+   gEfiSmmStoreInfoHobGuid
+   gEfiTcgPhysicalPresenceInfoHobGuid
++  gTcgEvent2EntryHobGuid
++  gUefiPayloadTpmFifoHobGuid
+   gEfiBootMediaInfoHobGuid
+ 
+ [FeaturePcd.IA32]
+diff --git a/UefiPayloadPkg/UefiPayloadPkg.dec b/UefiPayloadPkg/UefiPayloadPkg.dec
+index 97cc83854c8d99ab5c5c7ee8f88172aa7c73b383..20ab2cec3112af4ece85a22c4a3cf7b3ee7bc63a 100644
+--- a/UefiPayloadPkg/UefiPayloadPkg.dec
++++ b/UefiPayloadPkg/UefiPayloadPkg.dec
+@@ -27,6 +27,9 @@
+   # Bootloader option menu
+   gEfiCfrSetupMenuFormGuid = { 0xfbc3b1de, 0xd17c, 0x44de, { 0x98, 0x47, 0x2b, 0xbf, 0x9e, 0xfd, 0xbd, 0x8e } }
+ 
++  ## Include/Guid/TpmFifoHob.h
++  gUefiPayloadTpmFifoHobGuid = { 0x6f3a1c84, 0x9d27, 0x4b5e, { 0xa1, 0x70, 0x3c, 0x8e, 0x52, 0xb4, 0xd6, 0x19 } }
++
+   #
+   ## Defines the token space for the UEFI Payload Package PCDs.
+   #

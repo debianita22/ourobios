@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kolhe Chirag Vijay <chirag.vijay.kolhe@intel.com>
+Date: Mon, 10 Aug 2026 17:02:32 +0530
+Subject: [PATCH] UefiPayloadPkg: Fix SPI device config space base truncation
+
+[ouroBIOS: commit 95cb751e05d0 of MrChromebox's edk2, as it is]
+
+SPI device's config space base address is getting uncoditionally
+truncated to 32-bit. Removed the explicit typecast to let it fetch the
+full 64-bit address.
+Also, modified the corresponding debug print to print the full 64-bit
+address.
+
+Signed-off-by: Kolhe Chirag Vijay <chirag.vijay.kolhe@intel.com>
+---
+ UefiPayloadPkg/Library/SpiFlashLib/SpiFlashLib.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/UefiPayloadPkg/Library/SpiFlashLib/SpiFlashLib.c b/UefiPayloadPkg/Library/SpiFlashLib/SpiFlashLib.c
+index 877ad748f8da54ecf9628f4d4670caac7f4956ca..443a2e10a96bf6d61a45b198ff67d9c8daed3322 100644
+--- a/UefiPayloadPkg/Library/SpiFlashLib/SpiFlashLib.c
++++ b/UefiPayloadPkg/Library/SpiFlashLib/SpiFlashLib.c
+@@ -84,9 +84,9 @@ SpiConstructor (
+     DEBUG ((DEBUG_ERROR, "SPI FLASH HOB is not expected. need check the hob or enhance SPI flash driver.\n"));
+   }
+ 
+-  SpiInstance->PchSpiBase = (UINT32)(UINTN)SpiFlashInfo->SpiAddress.Address;
++  SpiInstance->PchSpiBase = (UINTN)SpiFlashInfo->SpiAddress.Address;
+   SpiInstance->Flags      = SpiFlashInfo->Flags;
+-  DEBUG ((DEBUG_INFO, "PchSpiBase at 0x%x\n", SpiInstance->PchSpiBase));
++  DEBUG ((DEBUG_INFO, "PchSpiBase at 0x%Lx\n", (UINT64)SpiInstance->PchSpiBase));
+ 
+   ScSpiBar0 = AcquireSpiBar0 (SpiInstance->PchSpiBase);
+   DEBUG ((DEBUG_INFO, "ScSpiBar0 at 0x%08X\n", ScSpiBar0));

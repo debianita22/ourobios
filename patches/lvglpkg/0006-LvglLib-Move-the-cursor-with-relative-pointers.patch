@@ -21,17 +21,16 @@ TEST=W541: the TrackPoint and the touchpad move the cursor of the setup
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  Library/LvglLib/LvglLib.inf     |   1 +
- Library/LvglLib/lv_port_indev.c | 158 +++++++++++++++++++++++++++++---
- 2 files changed, 145 insertions(+), 14 deletions(-)
+ Library/LvglLib/lv_port_indev.c | 160 +++++++++++++++++++++++++++++---
+ 2 files changed, 146 insertions(+), 15 deletions(-)
 
 diff --git a/Library/LvglLib/LvglLib.inf b/Library/LvglLib/LvglLib.inf
-index 4b8cca7..3e80d1e 100644
+index 4a682ffdf8..4cc6e045ab 100644
 --- a/Library/LvglLib/LvglLib.inf
 +++ b/Library/LvglLib/LvglLib.inf
-@@ -521,6 +521,7 @@
+@@ -541,6 +541,7 @@
  [Protocols]
    gEfiGraphicsOutputProtocolGuid
    gEfiAbsolutePointerProtocolGuid
@@ -40,7 +39,7 @@ index 4b8cca7..3e80d1e 100644
  
  [BuildOptions]
 diff --git a/Library/LvglLib/lv_port_indev.c b/Library/LvglLib/lv_port_indev.c
-index 16f8827..e39dc60 100644
+index 51af0f538d..7aed69c796 100644
 --- a/Library/LvglLib/lv_port_indev.c
 +++ b/Library/LvglLib/lv_port_indev.c
 @@ -32,6 +32,12 @@
@@ -56,7 +55,7 @@ index 16f8827..e39dc60 100644
   * --- Keyboard ---
   * Custom keypad_read returns PRESSED while the EFI console buffer has a key and
   * RELEASED when it is empty.  LVGL's long_press_repeat throttle governs the
-@@ -70,6 +76,13 @@ extern const lv_img_dsc_t mouse_cursor_icon;
+@@ -70,6 +76,13 @@ extern const lv_image_dsc_t mouse_cursor_icon;
  //
  #define LVGL_WHEEL_SCROLL_PIXELS      40
  
@@ -222,6 +221,7 @@ index 16f8827..e39dc60 100644
 -    // middle of the screen.
 -    //
 -    if (mCursorVisible && (mCursorObj != NULL)) {
+-      lv_obj_set_hidden (mCursorObj, true);
 +    mLeftButton = FALSE;
 +    if (relative_pointer_read (hor_res, ver_res)) {
 +      if (!mCursorVisible && (mCursorObj != NULL)) {
@@ -233,7 +233,7 @@ index 16f8827..e39dc60 100644
 +      // No pointer device: keep the cursor hidden so it doesn't sit dead in
 +      // the middle of the screen.
 +      //
-       lv_obj_add_flag (mCursorObj, LV_OBJ_FLAG_HIDDEN);
++      lv_obj_add_flag (mCursorObj, LV_OBJ_FLAG_HIDDEN);
        mCursorVisible = FALSE;
      }
  

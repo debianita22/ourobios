@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matt DeVillier <matt.devillier@gmail.com>
+Date: Thu, 12 Nov 2026 17:06:16 -0600
+Subject: [PATCH] MdeModulePkg/UefiBootManagerLib: Skip duplicate Internal eMMC
+ boot options
+
+[ouroBIOS: commit cf574e43a57b of MrChromebox's edk2, as it is]
+
+When enumeration produces multiple Internal eMMC entries, keep only the
+first so the boot menu is not cluttered with secondary eMMC partitions.
+
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c b/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
+index 6ed2873378f070aef656a8124b7139b589ea02c9..be0e55c42a391fb4365e26a8de68ddb9899cf62f 100644
+--- a/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
++++ b/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
+@@ -2311,12 +2311,14 @@ BmEnumerateBootOptions (
+   EFI_BLOCK_IO_PROTOCOL         *BlkIo;
+   UINTN                         Removable;
+   UINTN                         Index;
++  UINTN                         EmmcCount;
+   CHAR16                        *Description;
+ 
+   ASSERT (BootOptionCount != NULL);
+ 
+   *BootOptionCount = 0;
+   BootOptions      = NULL;
++  EmmcCount        = 0;
+ 
+   //
+   // Parse removable block io followed by fixed block io
+@@ -2411,6 +2413,17 @@ BmEnumerateBootOptions (
+         continue;
+       }
+ 
++      //
++      // Skip secondary entries for internal eMMC devices
++      //
++      if (StrCmp (Description, L"Internal eMMC") == 0) {
++        EmmcCount++;
++        if (EmmcCount > 1) {
++          FreePool (Description);
++          continue;
++        }
++      }
++
+       BootOptions = ReallocatePool (
+                       sizeof (EFI_BOOT_MANAGER_LOAD_OPTION) * (*BootOptionCount),
+                       sizeof (EFI_BOOT_MANAGER_LOAD_OPTION) * (*BootOptionCount + 1),

@@ -20,13 +20,12 @@ build.
 
 Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  LvglDisplayEngineDxe/LvglFormRenderer.c | 20 +++++++++++++++++++-
  1 file changed, 19 insertions(+), 1 deletion(-)
 
 diff --git a/LvglDisplayEngineDxe/LvglFormRenderer.c b/LvglDisplayEngineDxe/LvglFormRenderer.c
-index c3e1964..ba24553 100644
+index 9b9d5b5d75..544d654ea3 100644
 --- a/LvglDisplayEngineDxe/LvglFormRenderer.c
 +++ b/LvglDisplayEngineDxe/LvglFormRenderer.c
 @@ -5401,6 +5401,8 @@ LvglRenderForm (

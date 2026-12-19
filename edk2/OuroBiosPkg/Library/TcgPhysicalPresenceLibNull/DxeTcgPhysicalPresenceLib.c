@@ -9,11 +9,10 @@
 
 #include <Library/TcgPhysicalPresenceLib.h>
 
-EFI_STATUS
+VOID
 EFIAPI
 TcgPhysicalPresenceLibProcessRequest (
   VOID
   )
 {
-  return EFI_SUCCESS;
 }

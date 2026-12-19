@@ -30,7 +30,6 @@ releases.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  .../FirmwareUpdateDxe/FirmwareUpdate.c        | 886 ++++++++++++++++++
  .../FirmwareUpdateDxe/FirmwareUpdate.uni      |  37 +
@@ -49,7 +48,7 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
 
 diff --git a/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdate.c b/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdate.c
 new file mode 100644
-index 000000000..7eecc9735
+index 0000000000..7eecc97351
 --- /dev/null
 +++ b/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdate.c
 @@ -0,0 +1,886 @@
@@ -941,7 +940,7 @@ index 000000000..7eecc9735
 +}
 diff --git a/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdate.uni b/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdate.uni
 new file mode 100644
-index 000000000..f27a00cbb
+index 0000000000..f27a00cbbe
 --- /dev/null
 +++ b/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdate.uni
 @@ -0,0 +1,37 @@
@@ -984,7 +983,7 @@ index 000000000..f27a00cbb
 +#string STR_NULL_STRING          #language en-US ""
 diff --git a/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdateDxe.inf b/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdateDxe.inf
 new file mode 100644
-index 000000000..ea77ceaae
+index 0000000000..ea77ceaae9
 --- /dev/null
 +++ b/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdateDxe.inf
 @@ -0,0 +1,68 @@
@@ -1058,7 +1057,7 @@ index 000000000..ea77ceaae
 +  gEfiVariableWriteArchProtocolGuid
 diff --git a/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdateVfr.vfr b/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdateVfr.vfr
 new file mode 100644
-index 000000000..aeb41d881
+index 0000000000..aeb41d8817
 --- /dev/null
 +++ b/UefiPayloadPkg/FirmwareUpdateDxe/FirmwareUpdateVfr.vfr
 @@ -0,0 +1,52 @@
@@ -1116,7 +1115,7 @@ index 000000000..aeb41d881
 +endformset;
 diff --git a/UefiPayloadPkg/Include/Guid/FirmwareUpdateConfig.h b/UefiPayloadPkg/Include/Guid/FirmwareUpdateConfig.h
 new file mode 100644
-index 000000000..68939a0c4
+index 0000000000..68939a0c47
 --- /dev/null
 +++ b/UefiPayloadPkg/Include/Guid/FirmwareUpdateConfig.h
 @@ -0,0 +1,18 @@
@@ -1139,11 +1138,11 @@ index 000000000..68939a0c4
 +
 +#endif
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dec b/UefiPayloadPkg/UefiPayloadPkg.dec
-index 08119dc78..81391c345 100644
+index e72c0ba1ae..a7d8c898c4 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dec
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dec
-@@ -33,6 +33,9 @@
-   gUefiPayloadBootSplashGuid = { 0x8a7c3e21, 0x4f5b, 0x4d91, { 0x9c, 0x2e, 0x1a, 0x3b, 0x5d, 0x7f, 0x8e, 0x90 } }
+@@ -37,6 +37,9 @@
+   gUefiPayloadTpmFifoHobGuid = { 0x6f3a1c84, 0x9d27, 0x4b5e, { 0xa1, 0x70, 0x3c, 0x8e, 0x52, 0xb4, 0xd6, 0x19 } }
    gBootSplashConfigFormSetGuid = { 0xb2d4e6f8, 0x1a3c, 0x4e5f, { 0x8b, 0x9d, 0x0c, 0x2e, 0x4a, 0x6f, 0x8d, 0xb1 } }
  
 +  ## Include/Guid/FirmwareUpdateConfig.h
@@ -1153,10 +1152,10 @@ index 08119dc78..81391c345 100644
    ## Defines the token space for the UEFI Payload Package PCDs.
    #
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index 4f9724cdc..ac9183fbb 100644
+index 7223d67d1b..0504ed2d20 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
-@@ -1267,6 +1267,7 @@
+@@ -1296,6 +1296,7 @@
  !endif
    }
    MdeModulePkg/Universal/EsrtDxe/EsrtDxe.inf
@@ -1165,10 +1164,10 @@ index 4f9724cdc..ac9183fbb 100644
  
  
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index 0fb8c9884..35f7b5088 100644
+index 3211e7efec..b64d1216e0 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
-@@ -565,6 +565,7 @@ INF ShellPkg/Application/Shell/Shell.inf
+@@ -518,6 +518,7 @@ INF ShellPkg/Application/Shell/Shell.inf
  INF  FILE_GUID = $(CAPSULE_MAIN_FW_GUID) FmpDevicePkg/FmpDxe/FmpDxe.inf
  !endif
  INF MdeModulePkg/Universal/EsrtDxe/EsrtDxe.inf

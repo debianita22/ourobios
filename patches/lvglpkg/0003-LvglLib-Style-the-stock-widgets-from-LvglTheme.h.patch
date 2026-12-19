@@ -17,14 +17,13 @@ docs; the setup of the W541.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  Include/LvglTheme.h       | 12 ++++++++++++
  Library/LvglLib/LvglLib.c | 14 ++++++++++++++
  2 files changed, 26 insertions(+)
 
 diff --git a/Include/LvglTheme.h b/Include/LvglTheme.h
-index 3d081b1..3120324 100644
+index 3d081b10a1..3120324e17 100644
 --- a/Include/LvglTheme.h
 +++ b/Include/LvglTheme.h
 @@ -58,6 +58,18 @@
@@ -47,7 +46,7 @@ index 3d081b1..3120324 100644
  // Fonts -- must be enabled in lv_conf.h. Sizes scale with UiScale via
  // LvglThemeFont*() (base: title 20, body/popup 16).
 diff --git a/Library/LvglLib/LvglLib.c b/Library/LvglLib/LvglLib.c
-index c6ba451..9ee3a2a 100644
+index c6ba451d1b..9ee3a2aed6 100644
 --- a/Library/LvglLib/LvglLib.c
 +++ b/Library/LvglLib/LvglLib.c
 @@ -4,6 +4,7 @@

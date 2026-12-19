@@ -1,9 +1,8 @@
 /** @file
-  Load optional payload assets from CBFS with selective FV fallback.
+  Load optional payload assets from CBFS with firmware-volume fallback.
 
-  Prefers CBFS (efi/<name>, then root). Logo and iPXE may fall back to FV
-  embeds; UNDI network drivers are CBFS-only (presence in CBFS is the enable).
-  Installs into in-memory FVs only when the bytes came from CBFS.
+  Installs bootsplash BMP, iPXE, and UNDI network drivers so later modules
+  find them through the normal FV/BDS paths.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -57,7 +56,7 @@ STATIC CONST CBFS_UNDI_ASSET  mUndiAssets[] = {
   Install a bootsplash BMP from CBFS when present.
 
   LogoDxe consumes PcdLogoFileGuid via GetSectionFromAnyFv. On CBFS miss the
-  embedded HII logo (or FV RAW) remains the fallback.
+  embedded HII logo remains the fallback.
 **/
 STATIC
 VOID
@@ -105,7 +104,7 @@ LoadLogoAsset (
 }
 
 /**
-  Prefer ipxe.efi from CBFS; fall back to the FV FREEFORM embed (NETWORK_IPXE).
+  Load ipxe.efi from CBFS only and install as a FREEFORM FV.
 **/
 STATIC
 VOID
@@ -116,7 +115,6 @@ LoadIpxeAsset (
   EFI_STATUS     Status;
   VOID           *Buffer;
   UINTN          BufferSize;
-  BOOLEAN        FromCbfs;
   CONST EFI_GUID *IpxeGuid;
 
   IpxeGuid = (CONST EFI_GUID *)PcdGetPtr (PcdiPXEFile);
@@ -128,37 +126,33 @@ LoadIpxeAsset (
   Status = CbfsAssetLoadPreferCbfs (
              mIpxeCbfsNames,
              ARRAY_SIZE (mIpxeCbfsNames),
-             IpxeGuid,
+             NULL,
              EFI_SECTION_PE32,
              &Buffer,
              &BufferSize,
-             &FromCbfs
+             NULL
              );
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_INFO, "CbfsPayloadAssets: no iPXE in CBFS/FV: %r\n", Status));
+    DEBUG ((DEBUG_INFO, "CbfsPayloadAssets: no iPXE in CBFS: %r\n", Status));
     return;
   }
 
-  if (FromCbfs) {
-    Status = CbfsAssetInstallPe32Fv (
-               Buffer,
-               BufferSize,
-               IpxeGuid,
-               EFI_FV_FILETYPE_FREEFORM,
-               NULL,
-               L"ipxe",
-               NULL
-               );
-    if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "CbfsPayloadAssets: failed to install CBFS iPXE FV: %r\n", Status));
-    } else {
-      DEBUG ((DEBUG_INFO, "CbfsPayloadAssets: installed CBFS iPXE\n"));
-    }
-  } else {
-    DEBUG ((DEBUG_INFO, "CbfsPayloadAssets: using FV-embedded iPXE\n"));
+  Status = CbfsAssetInstallPe32Fv (
+             Buffer,
+             BufferSize,
+             IpxeGuid,
+             EFI_FV_FILETYPE_FREEFORM,
+             NULL,
+             L"ipxe",
+             NULL
+             );
+  FreePool (Buffer);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "CbfsPayloadAssets: failed to install CBFS iPXE FV: %r\n", Status));
+    return;
   }
 
-  FreePool (Buffer);
+  DEBUG ((DEBUG_INFO, "CbfsPayloadAssets: installed CBFS iPXE\n"));
 }
 
 /**

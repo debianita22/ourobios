@@ -293,13 +293,13 @@ index 0000000000..d4c119de1f
 +[Depex]
 +  gEfiVariableArchProtocolGuid AND gEfiVariableWriteArchProtocolGuid AND gEdkiiVariablePolicyProtocolGuid
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index bf390fe9d3..b8713738b5 100644
+index 8c5941cd9e..e94392866e 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
-@@ -787,6 +787,11 @@
-   gEfiMdeModulePkgTokenSpaceGuid.PcdPciDegradeResourceForOptionRom|FALSE
+@@ -793,6 +793,11 @@
    ## Whether capsules are allowed to persist across reset.
    gEfiMdeModulePkgTokenSpaceGuid.PcdSupportUpdateCapsuleReset|$(CAPSULE_SUPPORT)
+   gEfiMdeModulePkgTokenSpaceGuid.PcdPs2KbdExtendedVerification|!$(PS2_FAST_INIT)
 +!if $(VARIABLE_SUPPORT) == "SMMSTORE"
 +  ## coreboot honors TCG MOR itself (clear_dram_on_boot "When the OS asks"):
 +  ## MorControlDxe, not the variable driver, decides whether the variable exists
@@ -308,7 +308,7 @@ index bf390fe9d3..b8713738b5 100644
  
  
    #
-@@ -1513,6 +1518,7 @@
+@@ -1546,6 +1551,7 @@
        NULL|MdeModulePkg/Library/VarCheckUefiLib/VarCheckUefiLib.inf
        NULL|EmbeddedPkg/Library/NvVarStoreFormattedLib/NvVarStoreFormattedLib.inf
    }
@@ -317,10 +317,10 @@ index bf390fe9d3..b8713738b5 100644
    MdeModulePkg/Universal/Variable/RuntimeDxe/VariableSmm.inf {
      <LibraryClasses>
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index 81aa063279..c2989df0ff 100644
+index a64f7e5a97..6dfe554c30 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
-@@ -271,6 +271,7 @@ INF MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
+@@ -256,6 +256,7 @@ INF MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
    INF UefiPayloadPkg/SmmStoreFvb/SmmStoreFvbRuntimeDxe.inf
    INF MdeModulePkg/Universal/FaultTolerantWriteDxe/FaultTolerantWriteDxe.inf
    INF MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
@@ -329,5 +329,5 @@ index 81aa063279..c2989df0ff 100644
    INF UefiPayloadPkg/FvbRuntimeDxe/FvbSmm.inf
    INF MdeModulePkg/Universal/FaultTolerantWriteDxe/FaultTolerantWriteSmm.inf
 -- 
-2.47.3
+2.43.0
 

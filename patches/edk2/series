@@ -38,17 +38,11 @@
 0038-UefiPayloadPkg-Say-what-a-slot-switch-keeps-and-trai.patch
 0039-MdeModulePkg-Variable-Let-a-platform-keep-MOR-withou.patch
 0040-UefiPayloadPkg-TCG-MOR-when-the-coreboot-setup-asks-.patch
-0041-MdeModulePkg-UefiBootManagerLib-Fix-short-form-hard-.patch
 0042-UefiPayloadPkg-Carry-coreboot-s-TPM-2.0-measurements.patch
 0043-UefiPayloadPkg-TCG-Secure-MOR-with-the-lock-that-cor.patch
 0044-UefiPayloadPkg-SmmStoreLib-The-arguments-in-the-com-.patch
 0045-UefiPayloadPkg-FmpDeviceSmmLib-Only-the-regions-the-.patch
 0046-UefiPayloadPkg-PlatformBootManagerLib-Keep-a-tried-s.patch
-0047-MdeModulePkg-UsbBusDxe-Guard-descriptor-on-SS-retry.patch
-0048-MdeModulePkg-UsbBusDxe-Bound-BOS-capability-parsing.patch
-0049-MdeModulePkg-UsbBusDxe-Free-BOS-buffer-on-read-failu.patch
-0050-MdeModulePkg-Fix-GOP-device-path-pool-double-free.patch
-0051-MdeModulePkg-Fix-OptionOrder-double-free.patch
 0053-UefiPayloadPkg-PlatformBootManagerLib-No-UEFI-Shell-.patch
 0054-UefiPayloadPkg-Leave-SdMmcPciGliDxe-out-of-the-paylo.patch
 0055-UefiPayloadPkg-Leave-SdhciNonPciDxe-out-of-the-paylo.patch

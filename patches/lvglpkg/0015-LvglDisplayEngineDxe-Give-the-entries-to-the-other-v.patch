@@ -18,13 +18,12 @@ keys; the setup of the W541 shows the entries (docs/update.md).
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  LvglDisplayEngineDxe/LvglFormRenderer.c | 7 +++++++
  1 file changed, 7 insertions(+)
 
 diff --git a/LvglDisplayEngineDxe/LvglFormRenderer.c b/LvglDisplayEngineDxe/LvglFormRenderer.c
-index d0a303c..e8b67ef 100644
+index 323a6ff3ec..cd2e177f73 100644
 --- a/LvglDisplayEngineDxe/LvglFormRenderer.c
 +++ b/LvglDisplayEngineDxe/LvglFormRenderer.c
 @@ -553,6 +553,13 @@ LookupPromptIcon (

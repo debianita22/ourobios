@@ -15,13 +15,12 @@ tools/qemu-setup-shots.py takes its screenshot); the setup of the W541.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  LvglDisplayEngineDxe/LvglFormRenderer.c | 2 ++
  1 file changed, 2 insertions(+)
 
 diff --git a/LvglDisplayEngineDxe/LvglFormRenderer.c b/LvglDisplayEngineDxe/LvglFormRenderer.c
-index 18e0671..d0a303c 100644
+index 9110406acc..323a6ff3ec 100644
 --- a/LvglDisplayEngineDxe/LvglFormRenderer.c
 +++ b/LvglDisplayEngineDxe/LvglFormRenderer.c
 @@ -584,6 +584,7 @@ LookupPromptIcon (

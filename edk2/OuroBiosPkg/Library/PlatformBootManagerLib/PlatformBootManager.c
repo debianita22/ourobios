@@ -94,7 +94,8 @@ PlatformFindLoadOption (
 
   @param  FileGuid   The GUID of the file to locate.
 
-  @return   A pointer to device path structure or NULL when not found.
+  @return   A newly allocated FV device path, or NULL when not found.
+            Caller is responsible for freeing the returned path.
 **/
 EFI_DEVICE_PATH_PROTOCOL *
 BdsGetFvFileDevicePath (
@@ -822,10 +823,11 @@ PlatformBootManagerAfterConsole (
   //
   // Process TPM PPI request
   //
-  Status=TcgPhysicalPresenceLibProcessRequest (); // Check for TPM1.2 First
-  if (EFI_ERROR (Status)) {
-	  Tcg2PhysicalPresenceLibProcessRequest (NULL); //Check for TPM2.0
-  }
+  //
+  // Process TPM PPI requests. Each lib no-ops when its TPM protocol is absent.
+  //
+  TcgPhysicalPresenceLibProcessRequest ();
+  Tcg2PhysicalPresenceLibProcessRequest (NULL);
 
   //
   // Register the UEFI Shell if the firmware volume has it; a build without

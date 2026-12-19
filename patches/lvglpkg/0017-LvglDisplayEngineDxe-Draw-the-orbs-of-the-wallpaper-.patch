@@ -25,13 +25,12 @@ v1.3.10-rc3's by at most 2 levels per color.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  LvglDisplayEngineDxe/LvglDesktop.c | 10 ++++++----
  1 file changed, 6 insertions(+), 4 deletions(-)
 
 diff --git a/LvglDisplayEngineDxe/LvglDesktop.c b/LvglDisplayEngineDxe/LvglDesktop.c
-index 1ca8c9a..7de8576 100644
+index 1ca8c9adca..7de85762c1 100644
 --- a/LvglDisplayEngineDxe/LvglDesktop.c
 +++ b/LvglDisplayEngineDxe/LvglDesktop.c
 @@ -1,8 +1,11 @@

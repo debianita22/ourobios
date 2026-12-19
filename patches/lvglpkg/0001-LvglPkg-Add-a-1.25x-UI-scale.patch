@@ -14,7 +14,6 @@ four scales (tools/qemu-smoke.py of ouroBIOS); the setup of the W541.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  Include/Guid/LvglUiConfig.h               | 11 ++++++++---
  Library/LvglThemeLib/LvglThemeLib.c       |  8 ++++++++
@@ -24,7 +23,7 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  5 files changed, 27 insertions(+), 5 deletions(-)
 
 diff --git a/Include/Guid/LvglUiConfig.h b/Include/Guid/LvglUiConfig.h
-index 23acf6f..edfea61 100644
+index 23acf6f6ca..edfea616c0 100644
 --- a/Include/Guid/LvglUiConfig.h
 +++ b/Include/Guid/LvglUiConfig.h
 @@ -25,13 +25,18 @@
@@ -50,7 +49,7 @@ index 23acf6f..edfea61 100644
  
  #pragma pack(1)
 diff --git a/Library/LvglThemeLib/LvglThemeLib.c b/Library/LvglThemeLib/LvglThemeLib.c
-index 6fa521a..31a5f66 100644
+index 6fa521af34..31a5f6614b 100644
 --- a/Library/LvglThemeLib/LvglThemeLib.c
 +++ b/Library/LvglThemeLib/LvglThemeLib.c
 @@ -29,6 +29,10 @@ LvglThemeInitFromUiScale (
@@ -83,7 +82,7 @@ index 6fa521a..31a5f66 100644
  
    return &lv_font_montserrat_16;
 diff --git a/Library/LvglUiConfigLib/LvglUiConfigLib.c b/Library/LvglUiConfigLib/LvglUiConfigLib.c
-index 696a5c1..2db5725 100644
+index 696a5c1ead..2db5725f6b 100644
 --- a/Library/LvglUiConfigLib/LvglUiConfigLib.c
 +++ b/Library/LvglUiConfigLib/LvglUiConfigLib.c
 @@ -21,8 +21,15 @@ LvglUiConfigSanitize (
@@ -105,7 +104,7 @@ index 696a5c1..2db5725 100644
  
    Config->CenteredFrameEnabled = (Config->CenteredFrameEnabled != 0) ? 1 : 0;
 diff --git a/LvglSetupDxe/LvglSetupDxe.uni b/LvglSetupDxe/LvglSetupDxe.uni
-index e8da289..6695b7a 100644
+index e8da289402..6695b7a5a2 100644
 --- a/LvglSetupDxe/LvglSetupDxe.uni
 +++ b/LvglSetupDxe/LvglSetupDxe.uni
 @@ -19,6 +19,7 @@
@@ -117,7 +116,7 @@ index e8da289..6695b7a 100644
  #string STR_UI_SCALE_2X          #language en-US  "2x"
  
 diff --git a/LvglSetupDxe/LvglSetupDxeVfr.vfr b/LvglSetupDxe/LvglSetupDxeVfr.vfr
-index 47683c4..8199544 100644
+index 47683c44cd..8199544b6d 100644
 --- a/LvglSetupDxe/LvglSetupDxeVfr.vfr
 +++ b/LvglSetupDxe/LvglSetupDxeVfr.vfr
 @@ -36,6 +36,7 @@ formset

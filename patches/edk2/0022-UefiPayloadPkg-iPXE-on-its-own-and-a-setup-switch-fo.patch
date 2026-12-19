@@ -28,19 +28,18 @@ the option deleted with it off has no recorded test.
 
 Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  .../PlatformBootManager.c                     | 75 +++++++++++++++++--
  .../PlatformBootManagerLib.inf                |  1 +
  UefiPayloadPkg/UefiPayloadPkg.dsc             |  8 +-
- UefiPayloadPkg/UefiPayloadPkg.fdf             | 18 +++--
- 4 files changed, 84 insertions(+), 18 deletions(-)
+ UefiPayloadPkg/UefiPayloadPkg.fdf             | 10 +++
+ 4 files changed, 84 insertions(+), 10 deletions(-)
 
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-index 59bb40824..4ff4c4936 100644
+index 32889f3ea9..fe19600c2c 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-@@ -279,6 +279,64 @@ PlatformRegisterFvBootOption (
+@@ -280,6 +280,64 @@ PlatformRegisterFvBootOption (
    EfiBootManagerFreeLoadOptions (BootOptions, BootOptionCount);
  }
  
@@ -105,7 +104,7 @@ index 59bb40824..4ff4c4936 100644
  EFI_HANDLE BootManagerEntryNotifyHandle1;
  EFI_HANDLE BootManagerEntryNotifyHandle2;
  EFI_HANDLE BootManagerContinueNotifyHandle;
-@@ -548,14 +606,19 @@ PlatformBootManagerAfterConsole (
+@@ -550,14 +608,19 @@ PlatformBootManagerAfterConsole (
    PlatformRegisterFvBootOption (&gUefiShellFileGuid, L"UEFI Shell", LOAD_OPTION_ACTIVE);
  
    //
@@ -132,7 +131,7 @@ index 59bb40824..4ff4c4936 100644
  
    //
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
-index c4b5bdfe5..e322a95d4 100644
+index c4b5bdfe5a..e322a95d43 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
 @@ -66,6 +66,7 @@
@@ -144,10 +143,10 @@ index c4b5bdfe5..e322a95d4 100644
  [Protocols]
    gEfiGenericMemTestProtocolGuid  ## CONSUMES
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index b6381efd1..d093fa740 100644
+index d3e72e147a..9e1e55e58a 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
-@@ -214,10 +214,10 @@
+@@ -216,10 +216,10 @@
    DEFINE NETWORK_SNP_ENABLE             = TRUE
  !endif
  
@@ -163,27 +162,12 @@ index b6381efd1..d093fa740 100644
  !include NetworkPkg/NetworkDefines.dsc.inc
  
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index 94d53dbd2..f4417494c 100644
+index 9844b76ab9..403556a792 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
-@@ -496,14 +496,6 @@ INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
- !if $(NETWORK_DRIVER_ENABLE) == TRUE
-   !include NetworkPkg/Network.fdf.inc
-   #
--  # iPXE support
--  #
--  !if $(NETWORK_IPXE) == TRUE
--    FILE FREEFORM = B68653C7-EEA1-4435-A199-A44F59E4476C {
--      SECTION PE32 = UefiPayloadPkg/NetworkDrivers/ipxe.efi
--    }
--  !endif
--  #
-   # Rng Protocol producer
-   #
-   INF  SecurityPkg/RandomNumberGenerator/RngDxe/RngDxe.inf
-@@ -515,6 +507,16 @@ INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
- !endif
- !endif
+@@ -499,6 +499,16 @@ INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
+ # efi/<name>.efi; CbfsPayloadAssetsDxe loads and installs them at runtime.
+ #
  
 +#
 +# iPXE: an application with its own network drivers and stack, a boot
