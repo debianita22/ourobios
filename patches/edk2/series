@@ -59,3 +59,4 @@
 0066-UefiPayloadPkg-PlatformHstiDxe-A-region-under-a-lock.patch
 0067-UefiPayloadPkg-SmmStoreFvb-Erase-and-write-only-what.patch
 0068-UefiPayloadPkg-Arm-the-locks-before-code-that-is-not.patch
+0069-PcAtChipsetPkg-HpetTimerDxe-Lower-the-TPL-with-Neste.patch

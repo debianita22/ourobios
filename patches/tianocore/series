@@ -91,3 +91,4 @@
 0118-UefiPayloadPkg-Reclaim-the-variable-store-through-co.patch
 0119-UefiPayloadPkg-The-mapped-store-as-runtime-MMIO-wher.patch
 0120-UefiPayloadPkg-SmmStoreFvb-Erase-and-write-only-what.patch
+0122-PcAtChipsetPkg-HpetTimerDxe-Lower-the-TPL-with-Neste.patch

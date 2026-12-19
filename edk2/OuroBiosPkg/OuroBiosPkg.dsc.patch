@@ -804,7 +804,7 @@
  !elseif $(VARIABLE_SUPPORT) == "SPI"
    MdeModulePkg/Universal/Variable/RuntimeDxe/VariableSmm.inf {
      <LibraryClasses>
-@@ -1216,6 +1592,56 @@
+@@ -1216,13 +1592,66 @@
        TlsLib|CryptoPkg/Library/TlsLib/TlsLib.inf
    }
  !endif
@@ -861,7 +861,18 @@
  !endif
  
  [Components.X64]
-@@ -1298,7 +1724,6 @@
+   UefiCpuPkg/CpuDxe/CpuDxe.inf
+ 
+ !if $(TIMER_SUPPORT) == "HPET"
+-  PcAtChipsetPkg/HpetTimerDxe/HpetTimerDxe.inf
++  PcAtChipsetPkg/HpetTimerDxe/HpetTimerDxe.inf {
++    <LibraryClasses>
++      NestedInterruptTplLib|OvmfPkg/Library/NestedInterruptTplLib/NestedInterruptTplLib.inf
++  }
+ !elseif $(TIMER_SUPPORT) == "LAPIC"
+   OvmfPkg/LocalApicTimerDxe/LocalApicTimerDxe.inf {
+     <LibraryClasses>
+@@ -1298,7 +1727,6 @@
    DevicePathLib|MdePkg/Library/UefiDevicePathLib/UefiDevicePathLib.inf
    FileHandleLib|MdePkg/Library/UefiFileHandleLib/UefiFileHandleLib.inf
    ShellLib|ShellPkg/Library/UefiShellLib/UefiShellLib.inf

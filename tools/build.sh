@@ -258,6 +258,17 @@ EDK2_PACKAGE_CONFIG=(
 	"CONFIG_EDK2_PACKAGES_PATH=\"${EDK2_PACKAGES_SUBDIR}\""
 	"CONFIG_EDK2_SECURE_BOOT_SUPPORT=y"
 )
+# Il timer delle due ROM di EDK2_UPSTREAM_TAG senza patch: quello del local
+# APIC di UefiPayloadPkg (TIMER_SUPPORT=LAPIC; il Makefile di coreboot passa
+# CONFIG_EDK2_USE_LAPIC_TIMER solo ai fork), che abbassa il TPL con
+# NestedInterruptTplLib, al clock del local APIC di QEMU (1 GHz, come in
+# OvmfPkg: sotto TCG CPUID non dice quello dell'hypervisor). L'HPET, il
+# timer delle board, non lo fa fino alla patch edk2/0069: sotto TCG i suoi
+# interrupt si annidano senza limite, e da edk2-stable202611 il payload DEBUG
+# si ferma all'ASSERT del DXE core (mInterruptEnableNestDepth < (3 + 16) in
+# Tpl.c, ef437b30ad), in un passo diverso ogni volta (docs/edk2-migration.md,
+# edk2-stable202611)
+EDK2_UPSTREAM_TIMER="-D TIMER_SUPPORT=LAPIC --pcd gEfiMdePkgTokenSpaceGuid.PcdFSBClock=1000000000"
 # I passi di qemu-smoke.py --upstream che EDK2_UPSTREAM_TAG non passa per una
 # lacuna nota (docs/edk2-migration.md, "Step (a)"), "passo:testo" con il
 # testo del suo messaggio: non fermano edk2-upstream; uno di loro che passa,
@@ -2466,7 +2477,8 @@ cmd_edk2_upstream() {
 	q="q35-tianocore"
 	b="${TREE}/build-${q}"
 	say "edk2-upstream: coreboot per QEMU q35 con il payload di ${EDK2_UPSTREAM_TAG}"
-	edk2_upstream_rom "${q}" || die "edk2-upstream: build per q35 fallita (build-${q}/make.log nell'albero)"
+	edk2_upstream_rom "${q}" "CONFIG_EDK2_CUSTOM_BUILD_PARAMS=\"${EDK2_UPSTREAM_TIMER}\"" \
+		|| die "edk2-upstream: build per q35 fallita (build-${q}/make.log nell'albero)"
 	# la stessa ROM con Secure Boot (AuthVariableLib, SecureBootConfigDxe):
 	# il Kconfig di coreboot non da' EDK2_SECURE_BOOT_SUPPORT con
 	# EDK2_REPO_OFFICIAL, il .dsc di UefiPayloadPkg ha SECURE_BOOT_ENABLE.
@@ -2477,7 +2489,7 @@ cmd_edk2_upstream() {
 	sb="${TREE}/build-${q}-sb"
 	say "edk2-upstream: la stessa con SECURE_BOOT_ENABLE"
 	if ! edk2_upstream_rom "${q}-sb" \
-		"CONFIG_EDK2_CUSTOM_BUILD_PARAMS=\"-D SECURE_BOOT_ENABLE=TRUE -D FD_SIZE=0x00C00000 -D NUM_BLOCKS=0xC00\""; then
+		"CONFIG_EDK2_CUSTOM_BUILD_PARAMS=\"-D SECURE_BOOT_ENABLE=TRUE -D FD_SIZE=0x00C00000 -D NUM_BLOCKS=0xC00 ${EDK2_UPSTREAM_TIMER}\""; then
 		bad+=("la build con SECURE_BOOT_ENABLE (build-${q}-sb/make.log nell'albero)")
 		sb=""
 	fi
