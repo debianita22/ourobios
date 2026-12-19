@@ -64,10 +64,10 @@ Change-Id: Id569d967472c54bd93f0cd6b40ddcd124bba2d98
  create mode 100644 tests/drivers/smmstore_options_lock.c
 
 diff --git a/src/cpu/x86/Kconfig b/src/cpu/x86/Kconfig
-index 9fd6d64952b..e850b82ec96 100644
+index dce573be41..890841d3b4 100644
 --- a/src/cpu/x86/Kconfig
 +++ b/src/cpu/x86/Kconfig
-@@ -190,6 +190,7 @@ if HAVE_SMI_HANDLER
+@@ -199,6 +199,7 @@ if HAVE_SMI_HANDLER
  
  config SMM_MODULE_STACK_SIZE
  	hex
@@ -75,7 +75,7 @@ index 9fd6d64952b..e850b82ec96 100644
  	default 0x1000 if SMMSTORE_MOR_LOCK
  	default 0x800 if ARCH_RAMSTAGE_X86_64
  	default 0x400
-@@ -198,7 +199,8 @@ config SMM_MODULE_STACK_SIZE
+@@ -207,7 +208,8 @@ config SMM_MODULE_STACK_SIZE
  	  modules. The MOR lock (SMMSTORE_MOR_LOCK) walks the UEFI variable
  	  store from the SMI handler, a call chain deeper than any other in
  	  SMM: 4 KiB leaves it a margin, which an overflow here would not
@@ -86,10 +86,10 @@ index 9fd6d64952b..e850b82ec96 100644
  config SMM_OPAL_S3_STATE_SMRAM
  	bool
 diff --git a/src/drivers/efi/efivars.c b/src/drivers/efi/efivars.c
-index fe8f5ce9d71..16303ed13b7 100644
+index 56d340e325..400d575ff7 100644
 --- a/src/drivers/efi/efivars.c
 +++ b/src/drivers/efi/efivars.c
-@@ -847,6 +847,63 @@ enum cb_err efi_fv_get_options(const struct region_device *rdev, const EFI_GUID
+@@ -856,6 +856,63 @@ enum cb_err efi_fv_get_options(const struct region_device *rdev, const EFI_GUID
  	return ret;
  }
  
@@ -154,7 +154,7 @@ index fe8f5ce9d71..16303ed13b7 100644
   * efi_fv_store_end: the offset within @rdev where the variable store ends, the
   * FV header plus the store. Past it, in the SMMSTORE region, are the fault
 diff --git a/src/drivers/efi/efivars.h b/src/drivers/efi/efivars.h
-index 0483fa19e1c..282e06b81d2 100644
+index 0483fa19e1..282e06b81d 100644
 --- a/src/drivers/efi/efivars.h
 +++ b/src/drivers/efi/efivars.h
 @@ -57,6 +57,37 @@ struct efi_fv_query {
@@ -196,7 +196,7 @@ index 0483fa19e1c..282e06b81d2 100644
   * efi_fv_store_end
   * The end of the variable store inside the region device (the FV header plus
 diff --git a/src/drivers/smmstore/Kconfig b/src/drivers/smmstore/Kconfig
-index 3bab14e1771..93e0496c27c 100644
+index 3bab14e177..93e0496c27 100644
 --- a/src/drivers/smmstore/Kconfig
 +++ b/src/drivers/smmstore/Kconfig
 @@ -79,6 +79,21 @@ config SMMSTORE_OPTION_LOCK
@@ -222,7 +222,7 @@ index 3bab14e1771..93e0496c27c 100644
  
  # Outside "if SMMSTORE": a board selects it whatever its payload
 diff --git a/src/drivers/smmstore/options_lock.c b/src/drivers/smmstore/options_lock.c
-index 4340cf16d7c..e5693cee08d 100644
+index 4340cf16d7..e5693cee08 100644
 --- a/src/drivers/smmstore/options_lock.c
 +++ b/src/drivers/smmstore/options_lock.c
 @@ -13,6 +13,21 @@
@@ -455,7 +455,7 @@ index 4340cf16d7c..e5693cee08d 100644
  	return SMMSTORE_RET_SUCCESS;
  }
 diff --git a/src/drivers/smmstore/ramstage.c b/src/drivers/smmstore/ramstage.c
-index 2c4e329e37c..c2b95760412 100644
+index 2c4e329e37..c2b9576041 100644
 --- a/src/drivers/smmstore/ramstage.c
 +++ b/src/drivers/smmstore/ramstage.c
 @@ -56,3 +56,16 @@ static void lock_vboot_try_other(void *unused)
@@ -476,7 +476,7 @@ index 2c4e329e37c..c2b95760412 100644
 +
 +BOOT_STATE_INIT_ENTRY(BS_PAYLOAD_LOAD, BS_ON_ENTRY, log_option_lock, NULL);
 diff --git a/src/soc/intel/common/Kconfig.common b/src/soc/intel/common/Kconfig.common
-index 80a17223923..a7c7cd6d80d 100644
+index 80a1722392..a7c7cd6d80 100644
 --- a/src/soc/intel/common/Kconfig.common
 +++ b/src/soc/intel/common/Kconfig.common
 @@ -239,6 +239,7 @@ config SOC_INTEL_COMPLIANCE_TEST_MODE
@@ -488,14 +488,13 @@ index 80a17223923..a7c7cd6d80d 100644
  	default 0x800
  
 diff --git a/tests/drivers/Makefile.mk b/tests/drivers/Makefile.mk
-index d77f43c57fe..344baddce53 100644
+index 8e6bc41645..1e906c50d5 100644
 --- a/tests/drivers/Makefile.mk
 +++ b/tests/drivers/Makefile.mk
-@@ -11,3 +11,31 @@ efivars-test-cflags += -I src/vendorcode/intel/edk2/UDK2017/MdePkg/Include/
- efivars-test-cflags += -I src/vendorcode/intel/edk2/UDK2017/MdePkg/Include/Ia32/
+@@ -12,6 +12,34 @@ efivars-test-cflags += -I src/vendorcode/intel/edk2/UDK2017/MdePkg/Include/Ia32/
  efivars-test-cflags += -I src/vendorcode/intel/edk2/UDK2017/MdePkg/Include/Pi/
  efivars-test-cflags += -I src/vendorcode/intel/edk2/UDK2017/MdeModulePkg/Include/
-+
+ 
 +# The SMMSTORE option lock, for every option and for the two security options
 +tests-y += smmstore_options_lock-test smmstore_options_lock_two-test
 +
@@ -523,11 +522,15 @@ index d77f43c57fe..344baddce53 100644
 +	CONFIG_SMMSTORE_OPTION_LOCK_ALL=0 CONFIG_BOOTMEDIA_SMM_BWP=1 \
 +	CONFIG_BOOTMEDIA_SMM_BWP_RUNTIME_OPTION=0 \
 +	CONFIG_SMM_OPTION_LOCK_STATE_SMRAM=1
++
+ tests-y += opensil-memory-test
+ opensil-memory-test-srcs += tests/drivers/opensil-memory-test.c
+ opensil-memory-test-srcs += src/drivers/amd/opensil/memmap.c tests/stubs/console.c
 diff --git a/tests/drivers/efivars.c b/tests/drivers/efivars.c
-index c33f25b4ac1..3dccb957451 100644
+index 24157e3834..cc567800f0 100644
 --- a/tests/drivers/efivars.c
 +++ b/tests/drivers/efivars.c
-@@ -785,6 +785,73 @@ static void efi_test_store_end(void **state)
+@@ -861,6 +861,73 @@ static void efi_test_store_end(void **state)
  	assert_int_not_equal(efi_fv_store_end(&flash_rdev_rw, &end), CB_SUCCESS);
  }
  
@@ -601,9 +604,9 @@ index c33f25b4ac1..3dccb957451 100644
  /* One walk for several variables finds each as efi_fv_get_option() would alone */
  static void efi_test_get_options(void **state)
  {
-@@ -1043,6 +1110,7 @@ int main(void)
- 		cmocka_unit_test(efi_test_propagate_data_read_error),
- 		cmocka_unit_test(efi_test_exact_fit_write),
+@@ -1122,6 +1189,7 @@ int main(void)
+ 		cmocka_unit_test(efi_test_repairs_invalid_access_attributes),
+ 		cmocka_unit_test(efi_test_new_write_uses_default_attributes),
  		cmocka_unit_test(efi_test_store_end),
 +		cmocka_unit_test(efi_test_walk_guid),
  		cmocka_unit_test(efi_test_get_options),
@@ -611,7 +614,7 @@ index c33f25b4ac1..3dccb957451 100644
  		cmocka_unit_test(efi_test_delete_options_refuse_malformed),
 diff --git a/tests/drivers/smmstore_options_lock.c b/tests/drivers/smmstore_options_lock.c
 new file mode 100644
-index 00000000000..b1e2417a052
+index 0000000000..b1e2417a05
 --- /dev/null
 +++ b/tests/drivers/smmstore_options_lock.c
 @@ -0,0 +1,539 @@
@@ -1154,3 +1157,6 @@ index 00000000000..b1e2417a052
 +
 +	return cb_run_group_tests(tests, NULL, NULL);
 +}
+-- 
+2.43.0
+

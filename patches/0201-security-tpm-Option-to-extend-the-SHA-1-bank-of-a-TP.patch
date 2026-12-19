@@ -19,8 +19,9 @@ digests in each TCG_PCR_EVENT2, the pre-RAM log in CAR included, which
 is replayed into the TPM when it starts. The vboot digests (boot mode,
 HWID, firmware version) go into the SHA-1 bank truncated to 20 bytes,
 as on a TPM 1.2. A TPM whose SHA-1 bank is not allocated ignores those
-extends. The log entries grow from 100 to 122 bytes: the 15 pre-RAM
-ones still fit in the 2 KiB TPM_LOG region.
+extends. The log entries grow from 100 to 122 bytes, and the header by
+the second digest size: tpm2_preram_log_capacity(), which counts with
+them, gives the 2 KiB TPM_LOG region 16 pre-RAM entries instead of 19.
 
 The new tpm_extend_pcr_banks() and tspi_cbfs_measurement_banks() take
 the SHA-1 digest; tpm_extend_pcr() and tspi_cbfs_measurement() stay as
@@ -36,9 +37,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  src/security/tpm/tspi/crtm.h           |  8 ++++
  src/security/tpm/tspi/log-tpm2.c       | 59 +++++++++++++++++++++++---
  src/security/tpm/tspi/logs.h           |  6 +++
- src/security/tpm/tspi/tspi.c           | 37 +++++++++++++---
+ src/security/tpm/tspi/tspi.c           | 39 ++++++++++++++---
  src/security/vboot/tpm_common.c        | 17 +++++---
- 10 files changed, 173 insertions(+), 21 deletions(-)
+ 10 files changed, 175 insertions(+), 21 deletions(-)
 
 diff --git a/src/lib/cbfs.c b/src/lib/cbfs.c
 index 4db3113eee..79cc2d9514 100644
@@ -120,10 +121,10 @@ index a11a2f6a7e..520c5781ec 100644
  	struct tpm_2_vendor vendor;
  	struct tpm_2_log_entry entries[]; /* Variable number of entries */
 diff --git a/src/security/tpm/tspi.h b/src/security/tpm/tspi.h
-index 3e7e5f10f5..aa734bfc73 100644
+index b0355a0a10..b8067bb103 100644
 --- a/src/security/tpm/tspi.h
 +++ b/src/security/tpm/tspi.h
-@@ -141,6 +141,15 @@ tpm_result_t tpm_extend_pcr(int pcr, enum vb2_hash_algorithm digest_algo,
+@@ -150,6 +150,15 @@ tpm_result_t tpm_extend_pcr(int pcr, enum vb2_hash_algorithm digest_algo,
  			    const uint8_t *digest, size_t digest_len,
  			    const char *name);
  
@@ -140,10 +141,10 @@ index 3e7e5f10f5..aa734bfc73 100644
   * Issue a TPM_Clear and re-enable/reactivate the TPM.
   * @return TPM_SUCCESS on success. If not a tpm error is returned
 diff --git a/src/security/tpm/tspi/crtm.c b/src/security/tpm/tspi/crtm.c
-index 899b73f7b1..14abd0cea9 100644
+index f9020b1eed..36e7dbf571 100644
 --- a/src/security/tpm/tspi/crtm.c
 +++ b/src/security/tpm/tspi/crtm.c
-@@ -126,6 +126,13 @@ static bool is_runtime_data(const char *name)
+@@ -127,6 +127,13 @@ static bool is_runtime_data(const char *name)
  }
  
  tpm_result_t tspi_cbfs_measurement(const char *name, uint32_t type, const struct vb2_hash *hash)
@@ -155,9 +156,9 @@ index 899b73f7b1..14abd0cea9 100644
 +					 const struct vb2_hash *hash,
 +					 const struct vb2_hash *sha1)
  {
+ 	static bool crtm_measured;
  	uint32_t pcr_index;
- 	tpm_result_t rc = TPM_SUCCESS;
-@@ -165,8 +172,9 @@ tpm_result_t tspi_cbfs_measurement(const char *name, uint32_t type, const struct
+@@ -169,8 +176,9 @@ tpm_result_t tspi_cbfs_measurement(const char *name, uint32_t type, const struct
  
  	snprintf(tpm_log_metadata, TPM_CB_LOG_PCR_HASH_NAME, "CBFS: %s", name);
  
@@ -169,7 +170,7 @@ index 899b73f7b1..14abd0cea9 100644
  }
  
  void *tpm_log_init(void)
-@@ -217,6 +225,18 @@ tpm_result_t tspi_measure_cache_to_pcr(void)
+@@ -221,6 +229,18 @@ tpm_result_t tspi_measure_cache_to_pcr(void)
  				event_name, rc);
  			return rc;
  		}
@@ -189,10 +190,10 @@ index 899b73f7b1..14abd0cea9 100644
  
  	return TPM_SUCCESS;
 diff --git a/src/security/tpm/tspi/crtm.h b/src/security/tpm/tspi/crtm.h
-index 69043e233a..d1065ff783 100644
+index 949d8da888..9dd2530884 100644
 --- a/src/security/tpm/tspi/crtm.h
 +++ b/src/security/tpm/tspi/crtm.h
-@@ -46,6 +46,14 @@ tpm_result_t tspi_measure_cache_to_pcr(void);
+@@ -49,6 +49,14 @@ void tspi_log_init_once(void);
   */
  tpm_result_t tspi_cbfs_measurement(const char *name, uint32_t type, const struct vb2_hash *hash);
  
@@ -208,7 +209,7 @@ index 69043e233a..d1065ff783 100644
   * Provide a function on SoC level to measure the bootblock for cases where bootblock is
   * neither in FMAP nor in CBFS (e.g. in IFWI).
 diff --git a/src/security/tpm/tspi/log-tpm2.c b/src/security/tpm/tspi/log-tpm2.c
-index 56799a7e94..479c718313 100644
+index 40d2e6c941..2b31646881 100644
 --- a/src/security/tpm/tspi/log-tpm2.c
 +++ b/src/security/tpm/tspi/log-tpm2.c
 @@ -63,16 +63,20 @@ void *tpm2_log_cbmem_init(void)
@@ -309,7 +310,7 @@ index 56799a7e94..479c718313 100644
  uint16_t tpm2_log_get_size(const void *log_table)
  {
  	const struct tpm_2_log_table *tclt = log_table;
-@@ -226,6 +271,10 @@ void tpm2_log_copy_entries(const void *from, void *to)
+@@ -232,6 +277,10 @@ void tpm2_log_copy_entries(const void *from, void *to)
  		tce->event_type = from_log->entries[i].event_type;
  
  		tce->digest_count = from_log->entries[i].digest_count;
@@ -321,10 +322,10 @@ index 56799a7e94..479c718313 100644
  		memcpy(tce->digest, from_log->entries[i].digest, sizeof(tce->digest));
  
 diff --git a/src/security/tpm/tspi/logs.h b/src/security/tpm/tspi/logs.h
-index 2d802f0bc5..e66b621668 100644
+index 6d40b0a0b0..25314bf4e4 100644
 --- a/src/security/tpm/tspi/logs.h
 +++ b/src/security/tpm/tspi/logs.h
-@@ -49,6 +49,12 @@ void tpm2_log_add_table_entry(const char *name, const uint32_t pcr,
+@@ -52,6 +52,12 @@ void tpm2_log_add_table_entry(const char *name, const uint32_t pcr,
  			      enum vb2_hash_algorithm digest_algo,
  			      const uint8_t *digest,
  			      const size_t digest_len);
@@ -338,7 +339,7 @@ index 2d802f0bc5..e66b621668 100644
  
  #endif /* LOGS_H_ */
 diff --git a/src/security/tpm/tspi/tspi.c b/src/security/tpm/tspi/tspi.c
-index 56b8fa8ede..0f2ec34c89 100644
+index e4e13cfa1b..35a4bd116c 100644
 --- a/src/security/tpm/tspi/tspi.c
 +++ b/src/security/tpm/tspi/tspi.c
 @@ -221,6 +221,13 @@ tpm_result_t tpm_clear_and_reenable(void)
@@ -355,7 +356,7 @@ index 56b8fa8ede..0f2ec34c89 100644
  {
  	tpm_result_t rc;
  
-@@ -241,9 +248,19 @@ tpm_result_t tpm_extend_pcr(int pcr, enum vb2_hash_algorithm digest_algo,
+@@ -241,11 +248,23 @@ tpm_result_t tpm_extend_pcr(int pcr, enum vb2_hash_algorithm digest_algo,
  			       rc, name, pcr);
  			return rc;
  		}
@@ -369,14 +370,18 @@ index 56b8fa8ede..0f2ec34c89 100644
 +		}
  	}
  
--	if (CONFIG(TPM_MEASURED_BOOT))
-+	if (CONFIG(TPM_MEASURED_BOOT_SHA1_BANK))
-+		tpm2_log_add_entry_banks(name, pcr, digest_algo, digest, digest_len, sha1);
-+	else if (CONFIG(TPM_MEASURED_BOOT))
- 		tpm_log_add_table_entry(name, pcr, digest_algo, digest, digest_len);
+ 	if (CONFIG(TPM_MEASURED_BOOT)) {
+ 		tspi_log_init_once();
+-		tpm_log_add_table_entry(name, pcr, digest_algo, digest, digest_len);
++		if (CONFIG(TPM_MEASURED_BOOT_SHA1_BANK))
++			tpm2_log_add_entry_banks(name, pcr, digest_algo, digest, digest_len,
++						 sha1);
++		else
++			tpm_log_add_table_entry(name, pcr, digest_algo, digest, digest_len);
+ 	}
  
  	printk(BIOS_DEBUG, "TPM: Digest of `%s` to PCR %d %s\n",
-@@ -257,10 +274,11 @@ tpm_result_t tpm_measure_region(const struct region_device *rdev, uint8_t pcr,
+@@ -259,10 +278,11 @@ tpm_result_t tpm_measure_region(const struct region_device *rdev, uint8_t pcr,
  			    const char *rname)
  {
  	uint8_t digest[TPM_PCR_MAX_LEN], digest_len;
@@ -389,7 +394,7 @@ index 56b8fa8ede..0f2ec34c89 100644
  
  	if (!rdev || !rname)
  		return TPM_CB_INVALID_ARG;
-@@ -272,6 +290,11 @@ tpm_result_t tpm_measure_region(const struct region_device *rdev, uint8_t pcr,
+@@ -274,6 +294,11 @@ tpm_result_t tpm_measure_region(const struct region_device *rdev, uint8_t pcr,
  		printk(BIOS_ERR, "TPM: Error initializing hash.\n");
  		return TPM_CB_HASH_ERROR;
  	}
@@ -401,7 +406,7 @@ index 56b8fa8ede..0f2ec34c89 100644
  	/*
  	 * Though one can mmap the full needed region on x86 this is not the
  	 * case for e.g. ARM. In order to make this code as universal as
-@@ -284,15 +307,19 @@ tpm_result_t tpm_measure_region(const struct region_device *rdev, uint8_t pcr,
+@@ -286,15 +311,19 @@ tpm_result_t tpm_measure_region(const struct region_device *rdev, uint8_t pcr,
  			       rname);
  			return TPM_CB_READ_FAILURE;
  		}

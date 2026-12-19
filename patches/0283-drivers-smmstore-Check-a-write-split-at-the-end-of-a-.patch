@@ -43,7 +43,7 @@ Change-Id: If5a94798f3a9bf77777fb80b7de840922e390522
  create mode 100644 src/drivers/smmstore/split.c
 
 diff --git a/src/drivers/smmstore/Makefile.mk b/src/drivers/smmstore/Makefile.mk
-index d85b9d6c4d2..d6f801aab67 100644
+index d85b9d6c4d..d6f801aab6 100644
 --- a/src/drivers/smmstore/Makefile.mk
 +++ b/src/drivers/smmstore/Makefile.mk
 @@ -7,3 +7,6 @@ ramstage-$(CONFIG_SMMSTORE) += ramstage.c
@@ -55,7 +55,7 @@ index d85b9d6c4d2..d6f801aab67 100644
 +endif
 diff --git a/src/drivers/smmstore/split.c b/src/drivers/smmstore/split.c
 new file mode 100644
-index 00000000000..63113a05beb
+index 0000000000..63113a05be
 --- /dev/null
 +++ b/src/drivers/smmstore/split.c
 @@ -0,0 +1,83 @@
@@ -143,7 +143,7 @@ index 00000000000..63113a05beb
 +	return SMMSTORE_WRITE_REFUSED;
 +}
 diff --git a/src/drivers/smmstore/store.c b/src/drivers/smmstore/store.c
-index 2d44f3f7b16..52c5ad24956 100644
+index 2d44f3f7b1..52c5ad2495 100644
 --- a/src/drivers/smmstore/store.c
 +++ b/src/drivers/smmstore/store.c
 @@ -55,8 +55,6 @@ static bool mor_lock_allows(size_t store_offset, const void *data, size_t size)
@@ -265,7 +265,7 @@ index 2d44f3f7b16..52c5ad24956 100644
  #endif
  
 diff --git a/src/include/smmstore.h b/src/include/smmstore.h
-index 042dffabf96..d2a89ad3a65 100644
+index 042dffabf9..d2a89ad3a6 100644
 --- a/src/include/smmstore.h
 +++ b/src/include/smmstore.h
 @@ -214,6 +214,27 @@ bool smmstore_options_protecting(void);
@@ -297,10 +297,10 @@ index 042dffabf96..d2a89ad3a65 100644
  struct lb_header;
  void lb_smmstorev2(struct lb_header *header);
 diff --git a/tests/drivers/Makefile.mk b/tests/drivers/Makefile.mk
-index 344baddce53..056fb579c04 100644
+index 1e906c50d5..dd418cc719 100644
 --- a/tests/drivers/Makefile.mk
 +++ b/tests/drivers/Makefile.mk
-@@ -34,8 +34,10 @@ $(call copy-test,smmstore_options_lock-test,smmstore_options_lock_two-test)
+@@ -34,11 +34,13 @@ $(call copy-test,smmstore_options_lock-test,smmstore_options_lock_two-test)
  smmstore_options_lock-test-config += CONFIG_SMMSTORE_OPTION_LOCK=1 \
  	CONFIG_SMMSTORE_OPTION_LOCK_ALL=1 CONFIG_BOOTMEDIA_SMM_BWP=1 \
  	CONFIG_BOOTMEDIA_SMM_BWP_RUNTIME_OPTION=0 \
@@ -313,8 +313,11 @@ index 344baddce53..056fb579c04 100644
 -	CONFIG_SMM_OPTION_LOCK_STATE_SMRAM=1
 +	CONFIG_SMM_OPTION_LOCK_STATE_SMRAM=1 \
 +	CONFIG_SMMSTORE_BLOCK_SIZE=0x1000
+ 
+ tests-y += opensil-memory-test
+ opensil-memory-test-srcs += tests/drivers/opensil-memory-test.c
 diff --git a/tests/drivers/smmstore_options_lock.c b/tests/drivers/smmstore_options_lock.c
-index b1e2417a052..e45f82d77a6 100644
+index b1e2417a05..e45f82d77a 100644
 --- a/tests/drivers/smmstore_options_lock.c
 +++ b/tests/drivers/smmstore_options_lock.c
 @@ -15,6 +15,8 @@ void smm_get_option_lock_state_buffer(uintptr_t *base, size_t *size);
@@ -508,3 +511,6 @@ index b1e2417a052..e45f82d77a6 100644
  }
  
  /* SMM loaded again on a resume: the set is the one of the flash at that time */
+-- 
+2.43.0
+

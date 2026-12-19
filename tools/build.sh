@@ -78,11 +78,11 @@
 #                  Esito in WORK/edk2-unit-test
 #   coreboot-unit-test le prove unitarie di coreboot che il progetto
 #                  aggiunge o cambia, sull'host (tests/ di coreboot, con
-#                  cmocka del sistema: libcmocka-dev): il lettore dello
-#                  store delle variabili (drivers/efi), le decisioni del
-#                  lock delle opzioni di SMMSTORE, con e senza
-#                  SMMSTORE_OPTION_LOCK_ALL, e il decoder dei profili XMP
-#                  (device/dram, patch 0275). Nell'albero di prepare
+#                  cmocka 2.0.5, del sistema o di 3rdparty/cmocka): il
+#                  lettore dello store delle variabili (drivers/efi), le
+#                  decisioni del lock delle opzioni di SMMSTORE, con e
+#                  senza SMMSTORE_OPTION_LOCK_ALL, e il decoder dei profili
+#                  XMP (device/dram, patch 0275). Nell'albero di prepare
 #   edk2-upstream  il passaggio a EDK II di TianoCore: il payload di
 #                  EDK2_UPSTREAM_TAG senza patch in una ROM per QEMU q35 (e
 #                  in una seconda con SECURE_BOOT_ENABLE), poi in una terza
@@ -167,8 +167,8 @@ O="$(cd "$(dirname "$0")/.." && pwd)"
 # coreboot: il commit pinnato e il suo git describe (l'albero di lavoro e' un
 # clone di quel commit solo, senza tag: la versione nelle ROM la diamo noi)
 COREBOOT_REPO="https://github.com/coreboot/coreboot.git"
-COREBOOT_COMMIT="ee892cca5a8acab600d1454bc8c1ee770276fad7"
-COREBOOT_DESCRIBE="26.09-959-gee892cca5a8a"
+COREBOOT_COMMIT="7d7fb16cb0514d7383e6e6125ca05911298ab5c9"
+COREBOOT_DESCRIBE="26.12-3-g7d7fb16cb051"
 
 # I submodule che servono a questa board, "nome percorso URL": gli URL di
 # .gitmodules sono review.coreboot.org, qui i mirror su GitHub. Gli altri non
@@ -180,6 +180,10 @@ SUBMODULES=(
 	"intel-microcode 3rdparty/intel-microcode https://github.com/coreboot/intel-microcode.git"
 	# FSP-M e FSP-S di Coffee Lake (CoffeeLakeFspBinPkg), per il M920x
 	"3rdparty/fsp 3rdparty/fsp https://github.com/coreboot/fsp.git"
+	# cmocka 2.0.5 per le prove unitarie di coreboot (coreboot-unit-test): da
+	# 26.12 tests/ lo vuole, e con un cmocka del sistema piu' vecchio (1.1.7 su
+	# Ubuntu 24.04) compila quello del submodule
+	"3rdparty/cmocka 3rdparty/cmocka https://github.com/coreboot/cmocka.git"
 )
 
 # EDK2 di MrChromebox (CONFIG_EDK2_REPO_MRCHROMEBOX) nella cartella dove lo

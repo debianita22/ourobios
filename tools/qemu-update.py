@@ -501,7 +501,8 @@ class UpdateTest:
                     raise Fail("%s: verstage non ha misurato \"%s\" in PCR 1 (serial-%s.log)" % (tag, name, tag))
         # il registro che coreboot passa al payload, stampato prima di
         # avviarlo: le misure di vboot ci devono essere, dopo FMAP e
-        # bootblock (patch 0204), non solo nei PCR
+        # bootblock (ef7652a5 di coreboot 26.12, fino alla v1.8.0-rc1 la
+        # patch 0204), non solo nei PCR
         dump = text.split("coreboot TPM 2.0 measurements:", 1)
         if len(dump) == 2:
             names = re.findall(r"PCR-(\d+) [0-9a-f]+ SHA256 \[([^\]]*)\]", dump[1].split("Jumping to boot code")[0])

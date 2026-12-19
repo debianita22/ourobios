@@ -77,13 +77,13 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  src/drivers/efi/Kconfig                      |  31 +++
  src/drivers/efi/efivars.c                    | 196 +++++++++++++++++
  src/drivers/efi/efivars.h                    |  15 ++
- src/drivers/efi/option.c                     |  35 +++
+ src/drivers/efi/option.c                     |  35 ++++
  src/drivers/efi/option.h                     |   7 +
  src/soc/intel/cannonlake/include/soc/pm.h    |   2 +
  src/soc/intel/cannonlake/pmc.c               |  27 +++
  src/soc/intel/cannonlake/romstage/romstage.c |  16 ++
- tests/drivers/efivars.c                      | 211 ++++++++++++++++++-
- 9 files changed, 539 insertions(+), 1 deletion(-)
+ tests/drivers/efivars.c                      | 208 ++++++++++++++++++-
+ 9 files changed, 536 insertions(+), 1 deletion(-)
 
 diff --git a/src/drivers/efi/Kconfig b/src/drivers/efi/Kconfig
 index 22fee4fb56..a449e06aca 100644
@@ -128,10 +128,10 @@ index 22fee4fb56..a449e06aca 100644
  	bool "Expose firmware version in a EFI-friendly form"
  	select UDK_2017_BINDING if !PLATFORM_USES_FSP2_0 && !PLATFORM_USES_FSP1_1
 diff --git a/src/drivers/efi/efivars.c b/src/drivers/efi/efivars.c
-index 98a70d1985..9c7b425327 100644
+index c8ad8334ca..d995705710 100644
 --- a/src/drivers/efi/efivars.c
 +++ b/src/drivers/efi/efivars.c
-@@ -988,3 +988,199 @@ enum cb_err efi_fv_set_option(const struct region_device *rdev,
+@@ -996,3 +996,199 @@ enum cb_err efi_fv_set_option(const struct region_device *rdev,
  
  	return CB_SUCCESS;
  }
@@ -542,18 +542,15 @@ index b3777b686f..b88d83507b 100644
  	pmc_set_disb();
  	if (!s3wake) {
 diff --git a/tests/drivers/efivars.c b/tests/drivers/efivars.c
-index b18fd55fc0..920fc3fb27 100644
+index 604818e1ca..1aa8e8b0e6 100644
 --- a/tests/drivers/efivars.c
 +++ b/tests/drivers/efivars.c
-@@ -733,6 +733,210 @@ static void efi_test_exact_fit_write(void **state)
- 		"new", &value, sizeof(value)), CB_EFI_STORE_FULL);
+@@ -812,6 +812,207 @@ static void efi_test_new_write_uses_default_attributes(void **state)
+ 	assert_int_equal(flash_buffer[offset + 4], 0x07);
  }
  
 +static const EFI_GUID OtherGuid = {
 +	0x8be4df61, 0x93ca, 0x11d2, { 0xaa, 0x0d, 0x00, 0xe0, 0x98, 0x03, 0x2b, 0x8c } };
-+
-+#define VARIABLE_OFFSET (sizeof(EFI_FIRMWARE_VOLUME_HEADER) + \
-+	sizeof(EFI_FV_BLOCK_MAP_ENTRY) + sizeof(VARIABLE_STORE_HEADER))
 +
 +/* The variable after the one at offset */
 +static size_t next_variable(size_t offset)
@@ -756,12 +753,12 @@ index b18fd55fc0..920fc3fb27 100644
  int main(void)
  {
  	const struct CMUnitTest tests[] = {
-@@ -761,7 +965,12 @@ int main(void)
- 		cmocka_unit_test(efi_test_propagate_name_read_error),
- 		cmocka_unit_test(efi_test_propagate_print_name_read_error),
- 		cmocka_unit_test(efi_test_propagate_data_read_error),
--		cmocka_unit_test(efi_test_exact_fit_write)
-+		cmocka_unit_test(efi_test_exact_fit_write),
+@@ -843,7 +1044,12 @@ int main(void)
+ 		cmocka_unit_test(efi_test_replace_preserves_access_attributes),
+ 		cmocka_unit_test(efi_test_rejects_special_attributes),
+ 		cmocka_unit_test(efi_test_repairs_invalid_access_attributes),
+-		cmocka_unit_test(efi_test_new_write_uses_default_attributes)
++		cmocka_unit_test(efi_test_new_write_uses_default_attributes),
 +		cmocka_unit_test(efi_test_delete_options),
 +		cmocka_unit_test(efi_test_delete_options_refuse_malformed),
 +		cmocka_unit_test(efi_test_delete_options_erased_or_empty),

@@ -39,10 +39,10 @@ Change-Id: Ie09cde90a5db151802f4c40707c6428ff7c340f2
  5 files changed, 85 insertions(+)
 
 diff --git a/src/drivers/efi/efivars.c b/src/drivers/efi/efivars.c
-index 192e14115ce..fe8f5ce9d71 100644
+index 1ba0531111..56d340e325 100644
 --- a/src/drivers/efi/efivars.c
 +++ b/src/drivers/efi/efivars.c
-@@ -847,6 +847,30 @@ enum cb_err efi_fv_get_options(const struct region_device *rdev, const EFI_GUID
+@@ -856,6 +856,30 @@ enum cb_err efi_fv_get_options(const struct region_device *rdev, const EFI_GUID
  	return ret;
  }
  
@@ -74,7 +74,7 @@ index 192e14115ce..fe8f5ce9d71 100644
  {
  	static const EFI_GUID mor_guid = {
 diff --git a/src/drivers/efi/efivars.h b/src/drivers/efi/efivars.h
-index dc04b0bcc53..0483fa19e1c 100644
+index dc04b0bcc5..0483fa19e1 100644
 --- a/src/drivers/efi/efivars.h
 +++ b/src/drivers/efi/efivars.h
 @@ -57,6 +57,15 @@ struct efi_fv_query {
@@ -94,7 +94,7 @@ index dc04b0bcc53..0483fa19e1c 100644
   * efi_fv_get_mor
   * The TCG MOR variable MemoryOverwriteRequestControl in the variable store,
 diff --git a/src/drivers/smmstore/mor_lock.c b/src/drivers/smmstore/mor_lock.c
-index 770cffebaa9..e64e9808109 100644
+index 770cffebaa..e64e980810 100644
 --- a/src/drivers/smmstore/mor_lock.c
 +++ b/src/drivers/smmstore/mor_lock.c
 @@ -144,6 +144,7 @@ bool smmstore_mor_write_allowed(size_t offset, const void *data, size_t size)
@@ -124,7 +124,7 @@ index 770cffebaa9..e64e9808109 100644
  		.store = &store,
  		.offset = offset,
 diff --git a/src/drivers/smmstore/options_lock.c b/src/drivers/smmstore/options_lock.c
-index 08b09787a08..4340cf16d7c 100644
+index 08b09787a0..4340cf16d7 100644
 --- a/src/drivers/smmstore/options_lock.c
 +++ b/src/drivers/smmstore/options_lock.c
 @@ -193,6 +193,7 @@ bool smmstore_options_write_allowed(size_t offset, const void *data, size_t size
@@ -161,10 +161,10 @@ index 08b09787a08..4340cf16d7c 100644
  		.store = &store,
  		.offset = offset,
 diff --git a/tests/drivers/efivars.c b/tests/drivers/efivars.c
-index 3adab17a434..c33f25b4ac1 100644
+index 37f32017ec..24157e3834 100644
 --- a/tests/drivers/efivars.c
 +++ b/tests/drivers/efivars.c
-@@ -765,6 +765,26 @@ static void assert_flash_changed_at(const size_t *offsets, size_t count)
+@@ -841,6 +841,26 @@ static void assert_flash_changed_at(const size_t *offsets, size_t count)
  	}
  }
  
@@ -191,11 +191,14 @@ index 3adab17a434..c33f25b4ac1 100644
  /* One walk for several variables finds each as efi_fv_get_option() would alone */
  static void efi_test_get_options(void **state)
  {
-@@ -1022,6 +1042,7 @@ int main(void)
- 		cmocka_unit_test(efi_test_propagate_print_name_read_error),
- 		cmocka_unit_test(efi_test_propagate_data_read_error),
- 		cmocka_unit_test(efi_test_exact_fit_write),
+@@ -1101,6 +1121,7 @@ int main(void)
+ 		cmocka_unit_test(efi_test_rejects_special_attributes),
+ 		cmocka_unit_test(efi_test_repairs_invalid_access_attributes),
+ 		cmocka_unit_test(efi_test_new_write_uses_default_attributes),
 +		cmocka_unit_test(efi_test_store_end),
  		cmocka_unit_test(efi_test_get_options),
  		cmocka_unit_test(efi_test_delete_options),
  		cmocka_unit_test(efi_test_delete_options_refuse_malformed),
+-- 
+2.43.0
+

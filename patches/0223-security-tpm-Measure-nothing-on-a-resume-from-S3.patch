@@ -14,10 +14,11 @@ path. After a suspend PCR 2 no longer replayed from the log, and a
 remote attestation of that log failed, while vboot already skips its
 own extends on the resume path (VB2_CONTEXT_S3_RESUME).
 
-Return from tpm_extend_pcr_banks() on a resume from S3, after the CRTM
-init (which clears the pre-RAM log, so romstage copies no stale entry
-into cbmem): nothing is extended and nothing is logged, and the log in
-cbmem keeps the entries of the boot. cbfs_file_hash_mismatch() skips
+Return from tpm_extend_pcr_banks() on a resume from S3, once the
+pre-RAM log is started (tspi_log_init_once(), which clears it in the
+bootblock, so romstage copies no stale entry into cbmem): nothing is
+extended and nothing is logged, and the log in cbmem keeps the entries
+of the boot. cbfs_file_hash_mismatch() skips
 the hash for the measurement on that path too, the whole payload on a
 resume.
 
@@ -37,13 +38,13 @@ guard on acpi_is_wakeup_s3() alone the bootblock and verstage still
 logged the FMAP, the bootblock and romstage at every resume (three
 entries more in the log of cbmem each time, none extended).
 ---
- src/lib/cbfs.c                        |  4 +++-
- src/security/tpm/tspi.h               |  8 +++++++
- src/security/tpm/tspi/tspi.c          | 33 +++++++++++++++++++++++++++
- src/southbridge/intel/common/pmbase.c | 14 ++++++++++++
+ src/lib/cbfs.c                        |  4 ++-
+ src/security/tpm/tspi.h               |  8 ++++++
+ src/security/tpm/tspi/tspi.c          | 35 +++++++++++++++++++++++++++
+ src/southbridge/intel/common/pmbase.c | 14 +++++++++++
  src/southbridge/intel/common/pmbase.h |  5 ++++
  src/southbridge/intel/common/pmclib.c |  3 +++
- 6 files changed, 66 insertions(+), 1 deletion(-)
+ 6 files changed, 68 insertions(+), 1 deletion(-)
 
 diff --git a/src/lib/cbfs.c b/src/lib/cbfs.c
 index 79cc2d9514..a72fa9465d 100644
@@ -68,10 +69,10 @@ index 79cc2d9514..a72fa9465d 100644
  
  		/* No need to re-hash file if we already have it from verification. */
 diff --git a/src/security/tpm/tspi.h b/src/security/tpm/tspi.h
-index aa734bfc73..e65b79ca4f 100644
+index b8067bb103..bb75114aab 100644
 --- a/src/security/tpm/tspi.h
 +++ b/src/security/tpm/tspi.h
-@@ -170,6 +170,14 @@ tpm_result_t tpm_setup(int s3flag);
+@@ -179,6 +179,14 @@ tpm_result_t tpm_setup(int s3flag);
   * @param *rname Name of the region that is measured
   * @return TPM error code in case of error otherwise TPM_SUCCESS
   */
@@ -87,7 +88,7 @@ index aa734bfc73..e65b79ca4f 100644
  				const char *rname);
  
 diff --git a/src/security/tpm/tspi/tspi.c b/src/security/tpm/tspi/tspi.c
-index fa4227b85e..9ef9a5b3ff 100644
+index 35a4bd116c..39418288f2 100644
 --- a/src/security/tpm/tspi/tspi.c
 +++ b/src/security/tpm/tspi/tspi.c
 @@ -1,5 +1,7 @@
@@ -120,20 +121,22 @@ index fa4227b85e..9ef9a5b3ff 100644
  tpm_result_t tpm_extend_pcr(int pcr, enum vb2_hash_algorithm digest_algo,
  			const uint8_t *digest, size_t digest_len, const char *name)
  {
-@@ -245,6 +262,22 @@ tpm_result_t tpm_extend_pcr_banks(int pcr, enum vb2_hash_algorithm digest_algo,
- 			return rc;
- 	}
+@@ -234,6 +251,24 @@ tpm_result_t tpm_extend_pcr_banks(int pcr, enum vb2_hash_algorithm digest_algo,
+ 	if (!digest)
+ 		return TPM_IOERROR;
  
 +	/*
 +	 * A resume from S3: the TPM kept its PCRs (TPM2_Startup(STATE)) and the
 +	 * event log the OS holds is the one of the boot, so extending what the
 +	 * resume path loads again would put the PCRs past that log. Nothing is
 +	 * extended nor logged on this path, as vboot already skips its own
-+	 * extends; the CRTM init above still clears the pre-RAM log.
++	 * extends; the pre-RAM log is still started (tspi_log_init_once()), so
++	 * romstage copies no stale entry into cbmem.
 +	 */
 +	if (CONFIG(TPM_MEASURED_BOOT) && tspi_resuming_from_s3()) {
 +		static bool reported;
 +
++		tspi_log_init_once();
 +		if (!reported)
 +			printk(BIOS_INFO, "TPM: resuming from S3, nothing is measured\n");
 +		reported = true;
