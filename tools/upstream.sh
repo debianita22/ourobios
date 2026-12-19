@@ -26,10 +26,13 @@
 #           no, issue "DBX: ...".
 # tianocore c'e' un tag edk2-stableAAAAMM di TianoCore dopo EDK2_UPSTREAM_TAG
 #           di tools/build.sh (il passaggio a TianoCore, docs/edk2-migration.md)?
-#           Se si', issue "TianoCore: ...", che dice se patches/tianocore e le
-#           patch della piattaforma del package (edk2/OuroBiosPkg/*.patch)
-#           applicano ancora a quel tag. TIANOCORE_TAG=edk2-stableAAAAMM
-#           prova il controllo su quel tag (con --dry-run).
+#           Se si', issue "TianoCore: ...", che dice quali patch di
+#           patches/tianocore applicano ancora a quel tag, quali il tag ha
+#           gia', se le patch della piattaforma del package
+#           (edk2/OuroBiosPkg/*.patch) applicano, e se MrChromebox ha gia' il
+#           suo ramo uefipayload_AAMM sul tag, con cui il tag si sposta.
+#           TIANOCORE_TAG=edk2-stableAAAAMM prova il controllo su quel tag
+#           (con --dry-run).
 # lvgl      LVGL, il submodule di LvglPkg che il progetto porta a LVGL_COMMIT
 #           di tools/build.sh, sul ramo LVGL_BRANCH: il ramo ha commit dopo
 #           il pin (i fix portati sulla release), o non ha piu' il pin? C'e'
@@ -383,9 +386,12 @@ EOF
 
 # Il tag stabile di TianoCore dopo quello di edk2-upstream, e su quel tag
 # patches/tianocore e le patch della piattaforma del package
-# (edk2/OuroBiosPkg) sui file di UefiPayloadPkg
+# (edk2/OuroBiosPkg) sui file di UefiPayloadPkg. Il tag del package e' quello
+# da cui parte il ramo di MrChromebox (tools/edk2-import.py, edk2-parity): si
+# sposta con EDK2_MRCHROMEBOX_COMMIT, quando MrChromebox ha un ramo
+# uefipayload_AAMM sul tag nuovo, e l'issue dice se c'e' gia'
 check_tianocore() {
-	local repo tag latest g p e no=() rows="" n=0 stop=""
+	local repo tag latest g p e no=() rows="" n=0 bad=() have=() first="" mrc yymm branch bhead bstate
 	repo="$(pin EDK2_UPSTREAM_REPO)"
 	tag="$(pin EDK2_UPSTREAM_TAG)"
 	[ -n "${repo}" ] && [ -n "${tag}" ] || die "EDK2_UPSTREAM_REPO o EDK2_UPSTREAM_TAG non trovati in tools/build.sh"
@@ -406,22 +412,47 @@ check_tianocore() {
 	git -C "${g}" config remote.origin.partialclonefilter blob:none
 	GIT_TERMINAL_PROMPT=0 git -C "${g}" fetch -q --depth 1 --filter=blob:none origin "refs/tags/${latest}" \
 		|| die "${repo} ${latest}: fetch non riuscito"
-	# patches/tianocore in ordine, in un indice a parte: la prima che non
-	# applica ferma le altre, che vengono dopo di lei
+	# patches/tianocore in ordine, in un indice a parte, tutte: una che non
+	# applica ma applica al contrario e' gia' nel tag (da togliere dalla
+	# serie); una che non applica in nessun verso resta fuori dall'indice e
+	# si va avanti (quelle dopo che toccano i suoi file possono non applicare
+	# per lei)
 	GIT_INDEX_FILE="${TMP}/tianocore.index" git -C "${g}" read-tree FETCH_HEAD
 	while read -r p; do
-		if ! GIT_TERMINAL_PROMPT=0 GIT_INDEX_FILE="${TMP}/tianocore.index" git -C "${g}" apply --cached \
+		if GIT_TERMINAL_PROMPT=0 GIT_INDEX_FILE="${TMP}/tianocore.index" git -C "${g}" apply --cached \
 			--whitespace=nowarn "${O}/patches/tianocore/${p}" 2> "${TMP}/carried.err"; then
-			stop="${p}"
-			break
+			n=$((n + 1))
+		elif GIT_TERMINAL_PROMPT=0 GIT_INDEX_FILE="${TMP}/tianocore.index" git -C "${g}" apply --cached \
+			--check -R --whitespace=nowarn "${O}/patches/tianocore/${p}" 2> /dev/null; then
+			have+=("${p%%-*}")
+		else
+			bad+=("${p}")
+			[ -n "${first}" ] || first="\`${p}\`: $(head -n 1 "${TMP}/carried.err" | tr '|' '/')"
 		fi
-		n=$((n + 1))
 	done < <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "${O}/patches/tianocore/series" | sed '/^$/d')
-	if [ -z "${stop}" ]; then
+	if [ ${#bad[@]} -eq 0 ] && [ ${#have[@]} -eq 0 ]; then
 		rows+="| \`patches/tianocore\` | le ${n} patch applicano |"$'\n'
 	else
-		no+=("patches/tianocore/${stop}")
-		rows+="| \`patches/tianocore\` | ${n} applicano, poi \`${stop}\` no: $(head -n 1 "${TMP}/carried.err" | tr '|' '/') |"$'\n'
+		rows+="| \`patches/tianocore\` | ${n} applicano"
+		if [ ${#have[@]} -gt 0 ]; then rows+="; ${#have[@]} gia' nel tag (applicano al contrario): ${have[*]}"; fi
+		if [ ${#bad[@]} -gt 0 ]; then
+			rows+="; ${#bad[@]} non applicano: $(printf '%s\n' "${bad[@]}" | cut -d- -f1 | tr '\n' ' ' | sed 's/ $//'); la prima ${first}"
+			no+=("patches/tianocore/${bad[0]}$([ ${#bad[@]} -eq 1 ] || echo " e altre $((${#bad[@]} - 1))")")
+		fi
+		rows+=" |"$'\n'
+	fi
+	# il ramo di MrChromebox sul tag nuovo (uefipayload_AAMM, come
+	# check_edk2): con lui si spostano il tag e EDK2_MRCHROMEBOX_COMMIT
+	mrc="$(pin EDK2_REPO)"
+	yymm="${latest#edk2-stable}"
+	yymm="${yymm:2:4}"
+	branch="uefipayload_${yymm}"
+	bhead="$(GIT_TERMINAL_PROMPT=0 git ls-remote --heads "${mrc}" "refs/heads/${branch}" | cut -f1)" \
+		|| die "${mrc}: ls-remote non riuscito"
+	if [ -n "${bhead}" ]; then
+		bstate="c'e', a \`${bhead:0:12}\`: da li' \`EDK2_MRCHROMEBOX_COMMIT\`, e il tag si sposta con lui"
+	else
+		bstate="non c'e' ancora: il tag aspetta quel ramo (\`tools/upstream.sh edk2\` lo dice quando arriva)"
 	fi
 	for p in "${O}"/edk2/OuroBiosPkg/OuroBiosPkg.*.patch; do
 		[ -e "${p}" ] || continue
@@ -451,7 +482,9 @@ TianoCore ha \`${latest}\`; \`tools/build.sh edk2-upstream\` e il package \`edk2
 | Patch | Esito |
 |---|---|
 ${rows}
-Per spostarsi (a mano): \`EDK2_UPSTREAM_TAG\` e \`EDK2_UPSTREAM_COMMIT\` in \`tools/build.sh\`, le patch rifatte se non applicano (quelle che il tag ha gia' fuori dalla serie), le lacune di \`EDK2_UPSTREAM_GAPS\` riviste, poi push su un ramo \`ci-edk2/...\` (docs/edk2-migration.md).
+Il package e' sul tag da cui parte il ramo di MrChromebox di \`EDK2_MRCHROMEBOX_COMMIT\`: \`tools/edk2-import.py\` fa \`patches/tianocore\` e il package da quel ramo con \`patches/edk2\`, e \`edk2-parity\` vuole lo stesso payload, byte per byte, dai due alberi (docs/edk2-migration.md). Il tag si sposta quindi con il ramo di MrChromebox su \`${latest}\`, \`${branch}\`, che ${bstate}.
+
+Per spostarsi (a mano), con quel ramo: \`EDK2_MRCHROMEBOX_COMMIT\`, \`EDK2_UPSTREAM_TAG\` e \`EDK2_UPSTREAM_COMMIT\` in \`tools/build.sh\` e nei defconfig, \`patches/edk2\` riallineata (fuori quelle che il tag ha gia'), \`tools/edk2-import.py\` di nuovo, una riga in \`configs/edk2-pins.txt\`, le lacune di \`EDK2_UPSTREAM_GAPS\` riviste, poi push su un ramo \`ci-edk2/...\`. La tabella sopra dice gia' cosa della serie il tag ha e cosa va rifatto.
 
 Questo issue lo aggiorna e lo chiude \`upstream.yml\`.
 EOF

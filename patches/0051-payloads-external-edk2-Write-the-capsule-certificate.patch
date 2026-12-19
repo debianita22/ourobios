@@ -26,10 +26,10 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  1 file changed, 6 insertions(+), 3 deletions(-)
 
 diff --git a/payloads/external/edk2/Makefile b/payloads/external/edk2/Makefile
-index f29f023910..0c0c687aa2 100644
+index 15f4691017..47ff685630 100644
 --- a/payloads/external/edk2/Makefile
 +++ b/payloads/external/edk2/Makefile
-@@ -167,13 +167,15 @@ CAPSULE_SIGNER_PRIVATE_CERT_PATH := $(call edk2_abspath,$(CAPSULE_SIGNER_PRIVATE
+@@ -175,13 +175,15 @@ CAPSULE_SIGNER_PRIVATE_CERT_PATH := $(call edk2_abspath,$(CAPSULE_SIGNER_PRIVATE
  CAPSULE_OTHER_PUBLIC_CERT_PATH := $(call edk2_abspath,$(CAPSULE_OTHER_PUBLIC_CERT))
  CAPSULE_TRUSTED_PUBLIC_CERT_PATH := $(call edk2_abspath,$(CAPSULE_TRUSTED_PUBLIC_CERT))
  
@@ -47,7 +47,7 @@ index f29f023910..0c0c687aa2 100644
  endif
  endif
  
-@@ -340,7 +342,8 @@ checktools:
+@@ -359,7 +361,8 @@ checktools:
  	fi
  
  ifeq ($(CONFIG_DRIVERS_EFI_UPDATE_CAPSULES),y)

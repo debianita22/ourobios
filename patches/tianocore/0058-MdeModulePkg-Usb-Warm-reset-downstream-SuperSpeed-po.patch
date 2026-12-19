@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sean Rhodes <sean@starlabs.systems>
+Date: Fri, 11 Sep 2026 17:12:51 +0100
+Subject: [PATCH] MdeModulePkg/Usb: Warm reset downstream SuperSpeed ports
+
+[ouroBIOS: commit 7305cc06c879 of MrChromebox's edk2, as it is]
+
+A normal port reset does not reinitialize the SuperSpeed link. Use
+a warm reset for downstream SuperSpeed hub ports while preserving
+the existing USB 2.0 and root hub reset paths.
+
+Translate warm reset completion to the existing EFI reset-change
+indication before acknowledging it (xHCI BHRC and class-hub
+C_BH_RESET both surface as C_RESET). ACK C_BH_RESET via the hub
+feature map so the change bit is cleared.
+
+Signed-off-by: Sean Rhodes <sean@starlabs.systems>
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ MdeModulePkg/Bus/Pci/XhciDxe/Xhci.c     |  3 ++-
+ MdeModulePkg/Bus/Usb/UsbBusDxe/UsbHub.c | 35 ++++++++++++++++++++-----
+ 2 files changed, 30 insertions(+), 8 deletions(-)
+
+diff --git a/MdeModulePkg/Bus/Pci/XhciDxe/Xhci.c b/MdeModulePkg/Bus/Pci/XhciDxe/Xhci.c
+index a4c126c6d5b31288a6beda3540aade7dee6ed9cb..1ef3587e07cebd85f91a2fffa58e46047ecb33a3 100644
+--- a/MdeModulePkg/Bus/Pci/XhciDxe/Xhci.c
++++ b/MdeModulePkg/Bus/Pci/XhciDxe/Xhci.c
+@@ -45,7 +45,8 @@ USB_PORT_STATE_MAP  mUsbHubPortChangeMap[] = {
+   { XHC_HUB_PORTSC_CSC, USB_PORT_STAT_C_CONNECTION  },
+   { XHC_HUB_PORTSC_PEC, USB_PORT_STAT_C_ENABLE      },
+   { XHC_HUB_PORTSC_OCC, USB_PORT_STAT_C_OVERCURRENT },
+-  { XHC_HUB_PORTSC_PRC, USB_PORT_STAT_C_RESET       }
++  { XHC_HUB_PORTSC_PRC, USB_PORT_STAT_C_RESET       },
++  { XHC_HUB_PORTSC_BHRC, USB_PORT_STAT_C_RESET      }
+ };
+ 
+ USB_CLEAR_PORT_MAP  mUsbHubClearPortChangeMap[] = {
+diff --git a/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbHub.c b/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbHub.c
+index 3181c67a78ff2b7d226d6df3de5352e9e899278e..6b1971b3ad2229a6f137a478ad0f830960e8c4ca 100644
+--- a/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbHub.c
++++ b/MdeModulePkg/Bus/Usb/UsbBusDxe/UsbHub.c
+@@ -17,11 +17,12 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
+ // bit maps.
+ //
+ USB_CHANGE_FEATURE_MAP  mHubFeatureMap[] = {
+-  { USB_PORT_STAT_C_CONNECTION,  EfiUsbPortConnectChange     },
+-  { USB_PORT_STAT_C_ENABLE,      EfiUsbPortEnableChange      },
+-  { USB_PORT_STAT_C_SUSPEND,     EfiUsbPortSuspendChange     },
+-  { USB_PORT_STAT_C_OVERCURRENT, EfiUsbPortOverCurrentChange },
+-  { USB_PORT_STAT_C_RESET,       EfiUsbPortResetChange       }
++  { USB_PORT_STAT_C_CONNECTION,  EfiUsbPortConnectChange                       },
++  { USB_PORT_STAT_C_ENABLE,      EfiUsbPortEnableChange                        },
++  { USB_PORT_STAT_C_SUSPEND,     EfiUsbPortSuspendChange                       },
++  { USB_PORT_STAT_C_OVERCURRENT, EfiUsbPortOverCurrentChange                   },
++  { USB_PORT_STAT_C_RESET,       EfiUsbPortResetChange                         },
++  { USB_SS_PORT_STAT_C_BH_RESET, (EFI_USB_PORT_FEATURE)USB_HUB_C_BH_PORT_RESET }
+ };
+ 
+ USB_CHANGE_FEATURE_MAP  mRootHubFeatureMap[] = {
+@@ -736,8 +737,19 @@ UsbHubGetPortStatus (
+   EFI_STATUS  Status;
+ 
+   Status = UsbHubCtrlGetPortStatus (HubIf->Device, Port, PortState);
++  if (EFI_ERROR (Status)) {
++    return Status;
++  }
+ 
+-  return Status;
++  //
++  // SuperSpeed hubs report warm-reset completion as C_BH_RESET. Mirror it to
++  // C_RESET so UsbHubResetPort's existing wait/completion path observes it.
++  //
++  if (USB_BIT_IS_SET (PortState->PortChangeStatus, USB_SS_PORT_STAT_C_BH_RESET)) {
++    PortState->PortChangeStatus = (UINT16)(PortState->PortChangeStatus | USB_PORT_STAT_C_RESET);
++  }
++
++  return EFI_SUCCESS;
+ }
+ 
+ /**
+@@ -850,7 +862,16 @@ UsbHubResetPort (
+   UINTN                Index;
+   EFI_STATUS           Status;
+ 
+-  Status = UsbHubSetPortFeature (HubIf, Port, (EFI_USB_PORT_FEATURE)USB_HUB_PORT_RESET);
++  //
++  // Reset the SuperSpeed link as well as the downstream device. The xHCI
++  // driver reports both hot and warm reset completion as C_RESET.
++  //
++  Status = UsbHubSetPortFeature (
++             HubIf,
++             Port,
++             (EFI_USB_PORT_FEATURE)(HubIf->Device->Speed == EFI_USB_SPEED_SUPER ?
++                                    USB_HUB_BH_PORT_RESET : USB_HUB_PORT_RESET)
++             );
+ 
+   if (EFI_ERROR (Status)) {
+     return Status;

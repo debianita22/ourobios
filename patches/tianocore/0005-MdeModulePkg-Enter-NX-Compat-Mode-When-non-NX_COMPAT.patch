@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Smith-Denny <osde@microsoft.com>
+Date: Wed, 8 Jul 2026 10:37:31 -0700
+Subject: [PATCH] MdeModulePkg: Enter NX Compat Mode When non-NX_COMPAT App
+ Loaded
+
+[ouroBIOS: commit 5c0cbed08de8 of MrChromebox's edk2, as it is]
+
+Actually apply the NX compat mode behavior when an EFI_APPLICATION
+is loaded that is not marked NX_COMPAT.
+
+Signed-off-by: Oliver Smith-Denny <osde@microsoft.com>
+---
+ MdeModulePkg/Core/Dxe/Image/Image.c           |  7 +++++++
+ MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c | 12 ++++++++++--
+ 2 files changed, 17 insertions(+), 2 deletions(-)
+
+diff --git a/MdeModulePkg/Core/Dxe/Image/Image.c b/MdeModulePkg/Core/Dxe/Image/Image.c
+index bbf9921fbcf7e314696a66138deea9e63567d868..327aa74aee0b530eddf67b826bcd94c574b0fee6 100644
+--- a/MdeModulePkg/Core/Dxe/Image/Image.c
++++ b/MdeModulePkg/Core/Dxe/Image/Image.c
+@@ -626,6 +626,13 @@ CoreLoadPeImage (
+     case EFI_IMAGE_SUBSYSTEM_EFI_APPLICATION:
+       Image->ImageContext.ImageCodeMemoryType = EfiLoaderCode;
+       Image->ImageContext.ImageDataMemoryType = EfiLoaderData;
++
++      // If the image doesn't have the NXCOMPAT flag and is an EFI_APPLICATION subsystem, it could be a boot
++      // loader or 3rd party binary which isn't NX aware and may be incompatible with all memory protections.
++      if (!Image->ImageContext.SupportsNx) {
++        ActivateNxCompatibilityMode (Image->ImageContext.Machine);
++      }
++
+       break;
+     case EFI_IMAGE_SUBSYSTEM_EFI_BOOT_SERVICE_DRIVER:
+       Image->ImageContext.ImageCodeMemoryType = EfiBootServicesCode;
+diff --git a/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c b/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
+index 949094acf27a7014f315d97dc6f3e4321c750ba4..62ec4aa739320f0efe96c9f2fbfd7047057bae19 100644
+--- a/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
++++ b/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
+@@ -172,6 +172,10 @@ GetUefiImageProtectionPolicy (
+     return FALSE;
+   }
+ 
++  if (mIsNxCompatibilityModeActive) {
++    return DO_NOT_PROTECT;
++  }
++
+   //
+   // Check DevicePath
+   //
+@@ -915,6 +919,10 @@ GetPermissionAttributeForMemoryType (
+ {
+   UINT64  TestBit;
+ 
++  if (mIsNxCompatibilityModeActive) {
++    return 0;
++  }
++
+   if ((UINT32)MemoryType >= MEMORY_TYPE_OS_RESERVED_MIN) {
+     TestBit = BIT63;
+   } else if ((UINT32)MemoryType >= MEMORY_TYPE_OEM_RESERVED_MIN) {
+@@ -925,9 +933,9 @@ GetPermissionAttributeForMemoryType (
+ 
+   if ((PcdGet64 (PcdDxeNxMemoryProtectionPolicy) & TestBit) != 0) {
+     return EFI_MEMORY_XP;
+-  } else {
+-    return 0;
+   }
++
++  return 0;
+ }
+ 
+ /**

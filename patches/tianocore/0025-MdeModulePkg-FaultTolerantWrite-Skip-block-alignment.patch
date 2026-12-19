@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sean Rhodes <sean@starlabs.systems>
+Date: Fri, 11 Feb 2022 17:51:38 +0000
+Subject: [PATCH] MdeModulePkg/FaultTolerantWrite: Skip block alignment for
+ MMIO FVBs
+
+[ouroBIOS: commit d36011a5c83d of MrChromebox's edk2, as it is]
+
+Block alignment of work/spare ranges fails for memory-mapped FVBs such as
+SmmStore, where the reported block size is logical. Keep the original
+alignment checks for block-backed FVBs, and always keep the "must not
+span blocks" work-space check.
+
+Cc: Hao A Wu <hao.a.wu@intel.com>
+Cc: Liming Gao <gaoliming@byosoft.com.cn>
+Signed-off-by: Sean Rhodes <sean@starlabs.systems>
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ .../Universal/FaultTolerantWriteDxe/FtwMisc.c   | 17 +++++++++++------
+ 1 file changed, 11 insertions(+), 6 deletions(-)
+
+diff --git a/MdeModulePkg/Universal/FaultTolerantWriteDxe/FtwMisc.c b/MdeModulePkg/Universal/FaultTolerantWriteDxe/FtwMisc.c
+index 859d8ba5ee6bb11a091c216f0d41fdf6bf17a986..55abb3f81a1534a5367db99d71ac2bcd9aafd759 100644
+--- a/MdeModulePkg/Universal/FaultTolerantWriteDxe/FtwMisc.c
++++ b/MdeModulePkg/Universal/FaultTolerantWriteDxe/FtwMisc.c
+@@ -1138,10 +1138,13 @@ FindFvbForFtw (
+           FtwDevice->NumberOfWorkSpaceBlock = FTW_BLOCKS (FtwDevice->FtwWorkSpaceBase + FtwDevice->FtwWorkSpaceSize, FtwDevice->WorkBlockSize);
+           if (FtwDevice->FtwWorkSpaceSize >= FtwDevice->WorkBlockSize) {
+             //
+-            // Check the alignment of work space address and length, they should be block size aligned when work space size is larger than one block size.
++            // Block-backed FVBs require work space address/length block alignment when
++            // work space spans more than one block. Memory-mapped FVBs (e.g. SmmStore)
++            // often use a logical block size that does not match MMIO layout.
+             //
+-            if (((FtwDevice->WorkSpaceAddress & (FtwDevice->WorkBlockSize - 1)) != 0) ||
+-                ((FtwDevice->WorkSpaceLength & (FtwDevice->WorkBlockSize - 1)) != 0))
++            if (((Attributes & EFI_FVB2_MEMORY_MAPPED) == 0) &&
++                (((FtwDevice->WorkSpaceAddress & (FtwDevice->WorkBlockSize - 1)) != 0) ||
++                 ((FtwDevice->WorkSpaceLength & (FtwDevice->WorkBlockSize - 1)) != 0)))
+             {
+               DEBUG ((DEBUG_ERROR, "Ftw: Work space address or length is not block size aligned when work space size is larger than one block size\n"));
+               FreePool (HandleBuffer);
+@@ -1188,10 +1191,12 @@ FindFvbForFtw (
+           }
+ 
+           //
+-          // Check the alignment of spare area address and length, they should be block size aligned
++          // Spare area must be block-aligned for block-backed FVBs. Skip for
++          // memory-mapped FVBs where the reported block size is logical.
+           //
+-          if (((FtwDevice->SpareAreaAddress & (FtwDevice->SpareBlockSize - 1)) != 0) ||
+-              ((FtwDevice->SpareAreaLength & (FtwDevice->SpareBlockSize - 1)) != 0))
++          if (((Attributes & EFI_FVB2_MEMORY_MAPPED) == 0) &&
++              (((FtwDevice->SpareAreaAddress & (FtwDevice->SpareBlockSize - 1)) != 0) ||
++               ((FtwDevice->SpareAreaLength & (FtwDevice->SpareBlockSize - 1)) != 0)))
+           {
+             DEBUG ((DEBUG_ERROR, "Ftw: Spare area address or length is not block size aligned\n"));
+             FreePool (HandleBuffer);

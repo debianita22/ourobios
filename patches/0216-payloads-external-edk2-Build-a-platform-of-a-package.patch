@@ -34,10 +34,10 @@ built from OuroBiosPkg outside the tree.
  3 files changed, 37 insertions(+), 1 deletion(-)
 
 diff --git a/payloads/external/Makefile.mk b/payloads/external/Makefile.mk
-index 2ad8a9d679..7cfa099086 100644
+index 585eb9de53..9ec9cd8ec3 100644
 --- a/payloads/external/Makefile.mk
 +++ b/payloads/external/Makefile.mk
-@@ -191,6 +191,8 @@ EDK2_CAPSULE_ARGS = \
+@@ -214,6 +214,8 @@ EDK2_CAPSULE_ARGS = \
  	CONFIG_EDK2_USE_EDK2_PLATFORMS=$(CONFIG_EDK2_USE_EDK2_PLATFORMS) \
  	CONFIG_EDK2_PLATFORMS_REPOSITORY=$(CONFIG_EDK2_PLATFORMS_REPOSITORY) \
  	CONFIG_EDK2_PLATFORMS_TAG_OR_REV=$(CONFIG_EDK2_PLATFORMS_TAG_OR_REV) \
@@ -46,7 +46,7 @@ index 2ad8a9d679..7cfa099086 100644
  	CONFIG_EDK2_DEBUG=$(CONFIG_EDK2_DEBUG) \
  	CONFIG_DRIVERS_EFI_MAIN_FW_GUID=$(CONFIG_DRIVERS_EFI_MAIN_FW_GUID) \
  	CONFIG_LOCALVERSION=$(CONFIG_LOCALVERSION) \
-@@ -220,6 +222,8 @@ EDK2_PAYLOAD_ARGS = \
+@@ -243,6 +245,8 @@ EDK2_PAYLOAD_ARGS = \
  	CONFIG_EDK2_USE_EDK2_PLATFORMS=$(CONFIG_EDK2_USE_EDK2_PLATFORMS) \
  	CONFIG_EDK2_PLATFORMS_REPOSITORY=$(CONFIG_EDK2_PLATFORMS_REPOSITORY) \
  	CONFIG_EDK2_PLATFORMS_TAG_OR_REV=$(CONFIG_EDK2_PLATFORMS_TAG_OR_REV) \
@@ -56,7 +56,7 @@ index 2ad8a9d679..7cfa099086 100644
  	CONFIG_EDK2_RELEASE=$(CONFIG_EDK2_RELEASE) \
  	CONFIG_EDK2_BOOTSPLASH_FILE=$(CONFIG_EDK2_BOOTSPLASH_FILE) \
 diff --git a/payloads/external/edk2/Kconfig b/payloads/external/edk2/Kconfig
-index acb29c5b37..ebcac77850 100644
+index 64686f0150..5bb35ac95f 100644
 --- a/payloads/external/edk2/Kconfig
 +++ b/payloads/external/edk2/Kconfig
 @@ -114,6 +114,26 @@ config EDK2_PLATFORMS_TAG_OR_REV
@@ -87,11 +87,11 @@ index acb29c5b37..ebcac77850 100644
  	prompt "edk2 build"
  	default EDK2_RELEASE
 diff --git a/payloads/external/edk2/Makefile b/payloads/external/edk2/Makefile
-index 5695181144..72ec4ee2df 100644
+index 459e4e5fc5..90606e0d72 100644
 --- a/payloads/external/edk2/Makefile
 +++ b/payloads/external/edk2/Makefile
-@@ -34,11 +34,23 @@ else
- export PACKAGES_PATH := $(EDK2_PATH)
+@@ -39,11 +39,23 @@ ifneq ($(findstring /,$(NASM)),)
+ export NASM_PREFIX := $(dir $(NASM))
  endif
  
 +# Packages outside the edk2 tree, looked up before it: absolute paths, or

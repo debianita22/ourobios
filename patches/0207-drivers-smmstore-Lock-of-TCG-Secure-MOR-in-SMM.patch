@@ -203,11 +203,11 @@ index d02f9d8e08..eadc7b2b4e 100644
  	case SMM_SUBREGION_OPAL_S3_STATE:
  		if (!opal_state_size)
 diff --git a/src/drivers/efi/efivars.c b/src/drivers/efi/efivars.c
-index e72ba8c2f4..d88ef9f5e7 100644
+index 9c7b425327..5d3c74699f 100644
 --- a/src/drivers/efi/efivars.c
 +++ b/src/drivers/efi/efivars.c
-@@ -731,6 +731,19 @@ enum cb_err efi_fv_get_option(const struct region_device *rdev,
- 	return walk_variables(&store_rdev, auth_format, find_and_copy, &args, NULL);
+@@ -760,6 +760,19 @@ enum cb_err efi_fv_get_option(const struct region_device *rdev,
+ 			      CHECK_UNUSED_NEXT_HEADER);
  }
  
 +enum cb_err efi_fv_get_mor(const struct region_device *rdev, uint8_t *mor)
@@ -565,7 +565,7 @@ index 5c902fc55a..7aa7268912 100644
  		printk(BIOS_DEBUG, "Unknown SMM store command: 0x%02x\n", command);
  		ret = SMMSTORE_RET_UNSUPPORTED;
 diff --git a/src/drivers/smmstore/store.c b/src/drivers/smmstore/store.c
-index 9ecb31a935..95f3b7fd57 100644
+index 76bd9be686..c706595d5e 100644
 --- a/src/drivers/smmstore/store.c
 +++ b/src/drivers/smmstore/store.c
 @@ -8,9 +8,9 @@
@@ -620,7 +620,7 @@ index 9ecb31a935..95f3b7fd57 100644
  static int has_capsules = -1;
  
  int smmstore_preprocess_cmd(uint8_t *cmd, void *param)
-@@ -324,7 +358,20 @@ int smmstore_rawwrite_region(uint32_t block_id, uint32_t offset, uint32_t bufsiz
+@@ -307,7 +341,20 @@ int smmstore_rawwrite_region(uint32_t block_id, uint32_t offset, uint32_t bufsiz
  	printk(BIOS_DEBUG, "smm store: writing %p block %d, offset=0x%x, size=%x\n",
  	       ptr, block_id, offset, bufsize);
  
@@ -642,7 +642,7 @@ index 9ecb31a935..95f3b7fd57 100644
  	rdev_munmap(&com_buf, ptr);
  	if (ret < 0)
  		return -1;
-@@ -346,6 +393,11 @@ int smmstore_rawclear_region(uint32_t block_id)
+@@ -329,6 +376,11 @@ int smmstore_rawclear_region(uint32_t block_id)
  	if (lookup_block_in_store(&store, block_id) < 0)
  		return -1;
  
@@ -688,7 +688,7 @@ index a65034d7fa..224775425c 100644
  
  #endif /* CPU_X86_SMM_H */
 diff --git a/src/include/smmstore.h b/src/include/smmstore.h
-index 1eea78171c..97da694a86 100644
+index d041c872f3..a7545c1344 100644
 --- a/src/include/smmstore.h
 +++ b/src/include/smmstore.h
 @@ -3,9 +3,12 @@
@@ -744,7 +744,7 @@ index 1eea78171c..97da694a86 100644
  /*
   * Used by capsule updates as a standalone command or modifier to v2 commands.
   *
-@@ -128,6 +164,12 @@ struct smmstore_params_raw_clear {
+@@ -127,6 +163,12 @@ struct smmstore_params_raw_clear {
  	uint32_t block_id;
  } __packed;
  
@@ -757,7 +757,7 @@ index 1eea78171c..97da694a86 100644
  
  /* SMM handler */
  uint32_t smmstore_exec(uint8_t command, void *param);
-@@ -144,6 +186,16 @@ int smmstore_lookup_region(struct region_device *rstore);
+@@ -143,6 +185,16 @@ int smmstore_lookup_region(struct region_device *rstore);
  /* Returns 0 if normal parsing should continue, 1 otherwise */
  int smmstore_preprocess_cmd(uint8_t *cmd, void *param);
  

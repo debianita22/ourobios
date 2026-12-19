@@ -19,7 +19,6 @@ of the W541.
 
 Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  Include/LvglTheme.h                           |  8 +--
  LvglDisplayEngineDxe/LvglAptioChrome.c        | 33 ++++++++----
@@ -30,7 +29,7 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  create mode 100644 LvglDisplayEngineDxe/LvglLogo.h
 
 diff --git a/Include/LvglTheme.h b/Include/LvglTheme.h
-index d13bfc6..e92493a 100644
+index d13bfc67b7..e92493a6d7 100644
 --- a/Include/LvglTheme.h
 +++ b/Include/LvglTheme.h
 @@ -117,8 +117,8 @@
@@ -63,7 +62,7 @@ index d13bfc6..e92493a 100644
  //   PcdLvglAptioSubtitleShowsDeviceModel -- device model as the window
  //                                           title of the front page
 diff --git a/LvglDisplayEngineDxe/LvglAptioChrome.c b/LvglDisplayEngineDxe/LvglAptioChrome.c
-index 557739b..4edb928 100644
+index 557739b94f..4edb9281f0 100644
 --- a/LvglDisplayEngineDxe/LvglAptioChrome.c
 +++ b/LvglDisplayEngineDxe/LvglAptioChrome.c
 @@ -9,6 +9,7 @@
@@ -135,7 +134,7 @@ index 557739b..4edb928 100644
  
    //
 diff --git a/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf b/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
-index cc18dc8..7f5dc45 100644
+index cc18dc84e9..7f5dc45dbb 100644
 --- a/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
 +++ b/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
 @@ -27,6 +27,7 @@
@@ -148,7 +147,7 @@ index cc18dc8..7f5dc45 100644
    MdePkg/MdePkg.dec
 diff --git a/LvglDisplayEngineDxe/LvglLogo.h b/LvglDisplayEngineDxe/LvglLogo.h
 new file mode 100644
-index 0000000..a548206
+index 0000000000..a548206a73
 --- /dev/null
 +++ b/LvglDisplayEngineDxe/LvglLogo.h
 @@ -0,0 +1,51 @@
@@ -204,7 +203,7 @@ index 0000000..a548206
 +
 +#endif // LVGL_LOGO_H_
 diff --git a/LvglPkg.dec b/LvglPkg.dec
-index 995fec9..5af4e84 100644
+index 995fec9fbb..5af4e84440 100644
 --- a/LvglPkg.dec
 +++ b/LvglPkg.dec
 @@ -31,7 +31,7 @@
@@ -216,3 +215,6 @@ index 995fec9..5af4e84 100644
    gLvglPkgTokenSpaceGuid.PcdLvglAptioHeaderVendor|"UEFI v2.90  |  EDK II"|VOID*|0x00000003
  
    ## When TRUE, cap the UI to a centered window with a fixed aspect ratio
+-- 
+2.43.0
+

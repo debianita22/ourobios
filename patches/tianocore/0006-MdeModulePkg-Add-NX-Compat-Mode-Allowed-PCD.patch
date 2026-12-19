@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Smith-Denny <osde@microsoft.com>
+Date: Thu, 17 Sep 2026 09:36:28 -0700
+Subject: [PATCH] MdeModulePkg: Add NX Compat Mode Allowed PCD
+
+[ouroBIOS: commit de6e9aebeca8 of MrChromebox's edk2, as it is]
+
+Add a PCD, defaulting to TRUE, on whether NX compat mode should
+be allowed to be entered or not. If this PCD is set to FALSE,
+memory protections will stay at whatever level they are set
+and EFI_APPLICATIONs w/o the NX_COMPAT flag will still be
+attempted to be executed.
+
+Signed-off-by: Oliver Smith-Denny <osde@microsoft.com>
+---
+ MdeModulePkg/Core/Dxe/DxeMain.inf             | 1 +
+ MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c | 5 +++++
+ MdeModulePkg/MdeModulePkg.dec                 | 8 ++++++++
+ 3 files changed, 14 insertions(+)
+
+diff --git a/MdeModulePkg/Core/Dxe/DxeMain.inf b/MdeModulePkg/Core/Dxe/DxeMain.inf
+index a488769a53dbc0a5c035492444ca66b60f02d07d..02b24967c53b2379ea07d474b939480240f5f780 100644
+--- a/MdeModulePkg/Core/Dxe/DxeMain.inf
++++ b/MdeModulePkg/Core/Dxe/DxeMain.inf
+@@ -196,6 +196,7 @@
+   gEfiMdeModulePkgTokenSpaceGuid.PcdCpuStackGuard                           ## CONSUMES
+   gEfiMdeModulePkgTokenSpaceGuid.PcdFwVolDxeMaxEncapsulationDepth           ## CONSUMES
+   gEfiMdeModulePkgTokenSpaceGuid.PcdImageLargeAddressLoad                   ## CONSUMES
++  gEfiMdeModulePkgTokenSpaceGuid.PcdAllowNxCompatibilityMode                ## SOMETIMES_CONSUMES
+ 
+ # [Hob]
+ # RESOURCE_DESCRIPTOR   ## CONSUMES
+diff --git a/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c b/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
+index 62ec4aa739320f0efe96c9f2fbfd7047057bae19..468d1b8694b10cd16e50f57eaa8ef23dd626ba28 100644
+--- a/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
++++ b/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
+@@ -866,6 +866,11 @@ ActivateNxCompatibilityMode (
+ 
+   Failed = FALSE;
+ 
++  if (!FeaturePcdGet (PcdAllowNxCompatibilityMode)) {
++    DEBUG ((DEBUG_WARN, "%a - NX compatibility mode is not allowed by platform policy, leaving memory protections intact.\n", __func__));
++    return;
++  }
++
+   if (mIsNxCompatibilityModeActive) {
+     return;
+   }
+diff --git a/MdeModulePkg/MdeModulePkg.dec b/MdeModulePkg/MdeModulePkg.dec
+index 2486c9cb9b2262d9cff61e4dcaa587c5d5434b4b..0efd8c3c14d0d2a379c8292cf07c3754c49db99f 100644
+--- a/MdeModulePkg/MdeModulePkg.dec
++++ b/MdeModulePkg/MdeModulePkg.dec
+@@ -1026,6 +1026,14 @@
+   # See MdeModulePkg/Core/MemoryBins.md for more details.
+   gEfiMdeModulePkgTokenSpaceGuid.PcdPeiMemoryBinsEnable|FALSE|BOOLEAN|0x00010080
+ 
++  ## Indicates if the platform should allow NX compatibility mode to be entered or not. This
++  #  defaults to TRUE, allowing NX compatibility mode, which is required to enable strict memory protections but still
++  #  boot bootloaders that will crash with memory protections enabled.
++  #   TRUE  - NX compatibility mode is allowed.
++  #   FALSE - NX compatibility mode is not allowed. EFI_APPLICATIONs without the NX_COMPAT flag
++  #           will still be loaded, but memory protections will not be disabled.
++  gEfiMdeModulePkgTokenSpaceGuid.PcdAllowNxCompatibilityMode|TRUE|BOOLEAN|0x00010081
++
+ [PcdsFeatureFlag.IA32, PcdsFeatureFlag.AARCH64, PcdsFeatureFlag.LOONGARCH64]
+   gEfiMdeModulePkgTokenSpaceGuid.PcdPciDegradeResourceForOptionRom|FALSE|BOOLEAN|0x0001003a
+ 

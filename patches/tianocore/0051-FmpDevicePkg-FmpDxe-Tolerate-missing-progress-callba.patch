@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sean Rhodes <sean@starlabs.systems>
+Date: Thu, 12 Nov 2026 16:56:47 -0600
+Subject: [PATCH] FmpDevicePkg/FmpDxe: Tolerate missing progress callback
+
+[ouroBIOS: commit 239a5cf14413 of MrChromebox's edk2, as it is]
+
+Use a no-op progress callback when the capsule caller cannot draw
+progress, instead of failing the update.
+
+Signed-off-by: Sean Rhodes <sean@starlabs.systems>
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ FmpDevicePkg/FmpDxe/FmpDxe.c | 22 ++++++++++++++++++----
+ 1 file changed, 18 insertions(+), 4 deletions(-)
+
+diff --git a/FmpDevicePkg/FmpDxe/FmpDxe.c b/FmpDevicePkg/FmpDxe/FmpDxe.c
+index 3d83affeac377de4f3c89ece527b8670dc317eca..5e8e92d3725c842873b189f5e925f34ff73be961 100644
+--- a/FmpDevicePkg/FmpDxe/FmpDxe.c
++++ b/FmpDevicePkg/FmpDxe/FmpDxe.c
+@@ -100,6 +100,22 @@ EFI_FIRMWARE_MANAGEMENT_UPDATE_IMAGE_PROGRESS  mProgressFunc = NULL;
+ ///
+ CHAR16  *mImageIdName = NULL;
+ 
++/**
++  No-op progress callback used when the capsule caller cannot draw progress.
++
++  @param[in] Completion  Completion progress.
++
++  @retval EFI_SUCCESS    Progress reporting was intentionally ignored.
++**/
++EFI_STATUS
++EFIAPI
++FmpDxeNullProgress (
++  IN UINTN  Completion
++  )
++{
++  return EFI_SUCCESS;
++}
++
+ /**
+   Callback function to report the process of the firmware updating.
+ 
+@@ -1307,10 +1323,8 @@ SetTheImage (
+   }
+ 
+   if (Progress == NULL) {
+-    DEBUG ((DEBUG_ERROR, "FmpDxe(%s): SetTheImage() - Invalid progress callback\n", mImageIdName));
+-    LastAttemptStatus = LAST_ATTEMPT_STATUS_DRIVER_ERROR_PROGRESS_CALLBACK_ERROR;
+-    Status            = EFI_INVALID_PARAMETER;
+-    goto cleanup;
++    DEBUG ((DEBUG_WARN, "FmpDxe(%s): SetTheImage() - progress callback unavailable\n", mImageIdName));
++    Progress = FmpDxeNullProgress;
+   }
+ 
+   mProgressFunc = Progress;

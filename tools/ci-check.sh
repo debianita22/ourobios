@@ -342,6 +342,7 @@ hw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hw)
 # non la variabile della macchina che fa girare il controllo (OptionLockStatus)
 hw.OPTION_LOCK_VAR = "/nonexistent/OptionLockStatus"
+hw.OPTION_LOCK_EARLY_VAR = "/nonexistent/OptionLockEarly"
 
 
 def firmware(board, log, ts):
@@ -565,31 +566,42 @@ assert st == "WARN" and "PNP0C02" in summary and "MCFGMMIONotReserved" not in su
 st, summary, _, _ = hw.ecam_status(mcfg, mm, None)
 assert st == "WARN" and "senza root" in summary, summary
 assert hw.ecam_status(mcfg[:44], mm, io)[0] == "FAIL"
-# PCI-09: l'apertura del root bridge del payload rifatta sul bus 0, con
-# l'ECAM del W541 riservata (edk2/0052)
+# PCI-09: l'apertura del root bridge del payload rifatta sul bus 0, come la
+# fa PciHostBridgeLib dalla v1.8.0 (7dfa8604f0b4 di MrChromebox,
+# tianocore/0080): Mem sotto l'ECAM del W541, PMem sopra, fuori solo cio' che
+# la tocca. Fino alla v1.7.0 restava fuori la BAR che allargava l'apertura
+# su memoria riservata (0a270f8, con l'ECAM riservata da edk2/0052)
 E = (0xf0000000, 0xf3ffffff)
 fn = lambda bdf, cls, bars, windows=(): {"bdf": bdf, "ids": "8086:0000", "drv": "-", "cls": cls,
                                           "mem_on": True, "windows": list(windows), "bars": bars}
 igd = fn("00:02.0", 0x0300, [(0, 0xf7400000, 0xf77fffff), (2, 0xe0000000, 0xefffffff)])
 xhci_hi, xhci_lo = (fn("00:14.0", 0x0c03, [(0, b, b + 0xffff)]) for b in (0xf7f20000, 0xefe00000))
 sata = fn("00:1f.2", 0x0106, [(5, 0xf7f3c000, 0xf7f3c7ff)])
-# la BAR della grafica dall'altra parte dell'ECAM resta fuori: INFO
+# BAR dalle due parti dell'ECAM: ognuna nella sua apertura, PASS
 st, summary, det, data = hw.aperture_status([igd, xhci_hi, sata], mm, [E])
-assert any("il GOP del payload" in l for l in det), det
-assert st == "INFO" and data["excluded"] == [{"bdf": "00:02.0", "bar": 2, "base": 0xe0000000,
-                                              "limit": 0xefffffff, "reserved": list(E)}], (st, data)
-assert data["mem"] == [0xf7400000, 0xf7f3c7ff], data
-# l'xHCI dall'altra parte: FAIL
-st, summary, _, _ = hw.aperture_status([igd, xhci_lo, sata], mm, [E])
+assert st == "PASS" and data["excluded"] == [], (st, data)
+assert data["mem"] == [0xe0000000, 0xefffffff] and data["pmem"] == [0xf7400000, 0xf7f3c7ff], data
+assert hw.aperture_status([igd, xhci_lo, sata], mm, [E])[0] == "PASS"
+# una BAR sopra i 4 GiB con l'ECAM sotto: MemAbove4G
+hi = fn("00:08.0", 0x0880, [(0, 0x87c800000, 0x87c800fff)])
+assert hw.aperture_status([hi, sata], mm, [E])[3]["mem_above_4g"] == [0x87c800000, 0x87c800fff]
+# una BAR che tocca l'ECAM resta fuori: INFO per la grafica, FAIL per l'xHCI
+gfx_e = fn("00:02.0", 0x0300, [(2, 0xe0000000, 0xf00fffff)])
+st, summary, det, data = hw.aperture_status([gfx_e, xhci_hi, sata], mm, [E])
+assert st == "INFO" and any("il GOP del payload" in l for l in det), (st, det)
+assert data["excluded"] == [{"bdf": "00:02.0", "bar": 2, "base": 0xe0000000, "limit": 0xf00fffff,
+                             "ecam": list(E)}], data
+xhci_e = fn("00:14.0", 0x0c03, [(0, 0xf3ff0000, 0xf3ffffff)])
+st, summary, _, _ = hw.aperture_status([igd, xhci_e, sata], mm, [E])
 assert st == "FAIL" and summary.endswith("00:14.0 (USB)"), summary
-# fino alla v1.5.x l'ECAM non e' riservata nella mappa: tutte dentro
-assert hw.aperture_status([igd, xhci_lo, sata], mm[:1], [E])[0] == "PASS"
-# la finestra di un root port allarga l'apertura senza controlli oltre l'ECAM:
-# poi ogni BAR che la allarga ancora resta fuori
-rp = fn("00:1c.0", 0x0604, [], [(0xe0000000, 0xe00fffff, False), (0xfff00000, 0xfffff, True)])
+# la finestra di un root port che tocca l'ECAM resta fuori anche lei; una
+# vuota (base sopra il limite) non conta
+rp = fn("00:1c.0", 0x0604, [], [(0xefe00000, 0xf00fffff, False), (0xfff00000, 0xfffff, True)])
 st, summary, det, data = hw.aperture_status([igd, rp, xhci_hi, sata], mm, [E])
-assert st == "FAIL" and [x["bdf"] for x in data["excluded"]] == ["00:02.0", "00:14.0", "00:1f.2"], data
-assert any(l.startswith("l'apertura copre ECAM") for l in det), det
+assert st == "INFO" and [(x["bdf"], x["bar"]) for x in data["excluded"]] == [("00:1c.0", "finestra")], data
+# un'apertura su memoria riservata che non e' l'ECAM: WARN
+st, summary, det, data = hw.aperture_status([igd, xhci_hi, sata], mm + [(0xf7f30000, 0xf7f30fff, "Reserved")], [E])
+assert st == "WARN" and data["covered_reserved"] == [[0xf7f30000, 0xf7f30fff]], (st, data)
 EOF
 	then
 		ok "tools/hw-report.py: soglie della RAM init e del tempo di avvio, il costo della seriale del M920x per livello (BOOT-01), ME-01 con il bit HAP, messaggi noti ed eventi del log, microcode con PRMRR, il registro del measured boot rifatto contro i PCR (TPM 2.0 e 1.2), la finestra ECAM di MCFG (CONF-07), l'apertura PCI del payload (PCI-09), la versione del W541 in SMBIOS (BOOT-01), una misura degli stati C non a riposo (IDLE-01)"
@@ -620,6 +632,7 @@ hw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hw)
 # non la variabile della macchina che fa girare il controllo (OptionLockStatus)
 hw.OPTION_LOCK_VAR = "/nonexistent/OptionLockStatus"
+hw.OPTION_LOCK_EARLY_VAR = "/nonexistent/OptionLockEarly"
 update = hw.update
 MRC, NRI = "ouroBIOS-ci-150-ecbf45d-mrc", "ouroBIOS-v1.4.0-rc4-nri"
 
@@ -1120,6 +1133,13 @@ row = ("| B195F75A-8F95-4282-950C-EE9DD1099EC9 | System FW    | 0x 1010000 | 0x 
        "| 0x 1020000 | 0x       0 |")
 assert qu.ESRT_ROW.findall(row) == [("B195F75A-8F95-4282-950C-EE9DD1099EC9", "System FW", "1010000", "1000000",
                                       "14000", "1020000", "0")]
+# la voce Driver0000 del passo 9 (edk2/0068): scritta, riletta, cancellata
+opt = qu.driver_option()
+assert opt[:6] == struct.pack("<IH", 1, len(opt) - 6 - 34) and opt[-4:] == b"\x7f\xff\x04\x00", opt
+f.set_var("Driver0000", qu.EFI_GLOBAL, 7, opt)
+assert f.var("Driver0000", qu.EFI_GLOBAL) == opt
+f.del_var("Driver0000", qu.EFI_GLOBAL)
+assert f.var("Driver0000", qu.EFI_GLOBAL) is None
 trace = os.path.join(tmp.name, "pflash.trace")
 open(trace, "w").write("pflash_data_write system.flash0: data offset:0x10010 size:1 value:0x0000\n"
                        "pflash_write_block_erase system.flash0: block erase offset:0x400000 bytes:0x1000\n"
@@ -1857,6 +1877,7 @@ hw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hw)
 # non la variabile della macchina che fa girare il controllo (OptionLockStatus)
 hw.OPTION_LOCK_VAR = "/nonexistent/OptionLockStatus"
+hw.OPTION_LOCK_EARLY_VAR = "/nonexistent/OptionLockEarly"
 assert hw.update is update
 fixture()
 update.spi_protection = lambda devmem=None: spi_protection(dm)

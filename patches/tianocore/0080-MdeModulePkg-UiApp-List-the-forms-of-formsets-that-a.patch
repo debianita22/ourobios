@@ -334,10 +334,10 @@ index 000000000..662efd8be
 +
 +extern EFI_GUID  gEdkiiIfrFrontPageFormsGuid;
 diff --git a/MdeModulePkg/MdeModulePkg.dec b/MdeModulePkg/MdeModulePkg.dec
-index c856616dba14be3a106c00dfd9efc79b3f153bba..6ac73e6ce1aa2040016be5c0d4f2ec1ce0c3cc32 100644
+index 26062c02fd7a104ac8c45f1780f8a86409ac0f36..644f86056b83949102179f6498e0bc08d6a6f4dc 100644
 --- a/MdeModulePkg/MdeModulePkg.dec
 +++ b/MdeModulePkg/MdeModulePkg.dec
-@@ -207,6 +207,10 @@
+@@ -218,6 +218,10 @@
    #  Include/Guid/MdeModuleHii.h
    gEdkiiIfrBitVarstoreGuid  = {0x82DDD68B, 0x9163, 0x4187, {0x9B, 0x27, 0x20, 0xA8, 0xFD, 0x60,0xA7, 0x1D}}
  

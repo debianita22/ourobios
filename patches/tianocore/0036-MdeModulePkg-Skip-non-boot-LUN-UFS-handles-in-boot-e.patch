@@ -1,0 +1,79 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matt DeVillier <matt.devillier@gmail.com>
+Date: Sun, 2 Nov 2025 13:03:23 -0600
+Subject: [PATCH] MdeModulePkg: Skip non-boot LUN UFS handles in boot
+ enumeration
+
+[ouroBIOS: commit f9f1e34090c7 of MrChromebox's edk2, as it is]
+
+BmEnumerateBootOptions was offering every UFS LUN as a boot option.
+Only LUN 0 is boot media on the platforms this targets; skip other
+UFS device-path LUNs so the boot menu is not filled with unusable
+entries.
+
+Notes:
+- This is a boot-enumeration filter only (no UFS pass-through change).
+- It lives in shared UefiBootManagerLib, so every consumer of that lib
+  inherits the LUN-0 policy.
+- DevicePathFromHandle NULL handles are skipped before the BlockIo
+  logical-partition checks that follow.
+
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ .../Library/UefiBootManagerLib/BmBoot.c       | 29 +++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c b/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
+index 099cdadd183591ac41b567f9e7de152d11efce4e..74b2a8ca1cc4b04a56091f00fffa42fb95ea57af 100644
+--- a/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
++++ b/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
+@@ -2352,6 +2352,9 @@ BmEnumerateBootOptions (
+   UINTN                         Removable;
+   UINTN                         Index;
+   UINTN                         EmmcCount;
++  EFI_DEVICE_PATH_PROTOCOL      *DevicePath;
++  EFI_DEVICE_PATH_PROTOCOL      *Node;
++  BOOLEAN                       SkipHandle;
+   CHAR16                        *Description;
+ 
+   ASSERT (BootOptionCount != NULL);
+@@ -2382,6 +2385,11 @@ BmEnumerateBootOptions (
+         continue;
+       }
+ 
++      DevicePath = DevicePathFromHandle (Handles[Index]);
++      if (DevicePath == NULL) {
++        continue;
++      }
++
+       //
+       // Skip the logical partitions
+       //
+@@ -2448,6 +2456,27 @@ BmEnumerateBootOptions (
+         continue;
+       }
+ 
++      //
++      // Skip non-bootable UFS logical units (only allow LUN 0).
++      // Well-known / non-zero LUNs are not boot media on typical Intel UFS.
++      //
++      SkipHandle = FALSE;
++      for (Node = DevicePath; !IsDevicePathEnd (Node); Node = NextDevicePathNode (Node)) {
++        if ((DevicePathType (Node) == MESSAGING_DEVICE_PATH) &&
++            (DevicePathSubType (Node) == MSG_UFS_DP))
++        {
++          if (((UFS_DEVICE_PATH *)Node)->Lun != 0) {
++            SkipHandle = TRUE;
++          }
++
++          break;
++        }
++      }
++
++      if (SkipHandle) {
++        continue;
++      }
++
+       Description = BmGetBootDescription (Handles[Index]);
+       if (Description == NULL) {
+         continue;

@@ -27,13 +27,19 @@ And in the variable driver: when the store in the flash cannot be
 converted at SetVirtualAddressMap(), no reclaim at runtime, by the
 platform either. A full store then fails the write, as before the
 platform's reclaim, where the read would fault.
+
+MrChromebox's uefipayload_2611 rewrites the same check: the range is
+added for any descriptor that is not MMIO, and SmmStoreLibInitialize()
+fails when AddMemorySpace() refuses it, as it does for a range the GCD
+already has as something else (reserved memory, say). This keeps the
+check for the hole only, and the warning in place of the failure.
 ---
- .../Variable/RuntimeDxe/VariableDxe.c         | 10 +++++-
- UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c | 34 ++++++++++++++++---
- 2 files changed, 39 insertions(+), 5 deletions(-)
+ .../Variable/RuntimeDxe/VariableDxe.c         | 10 ++-
+ UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c | 67 ++++++++++---------
+ 2 files changed, 46 insertions(+), 31 deletions(-)
 
 diff --git a/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableDxe.c b/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableDxe.c
-index 441e872e6..d06760321 100644
+index 007e766fd0..85ae701669 100644
 --- a/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableDxe.c
 +++ b/MdeModulePkg/Universal/Variable/RuntimeDxe/VariableDxe.c
 @@ -292,7 +292,15 @@ VariableClassAddressChangeEvent (
@@ -54,24 +60,30 @@ index 441e872e6..d06760321 100644
    EfiConvertPointer (0x0, (VOID **)&mVariableModuleGlobal->VariableGlobal.HobVariableBase);
    EfiConvertPointer (0x0, (VOID **)&mVariableModuleGlobal);
 diff --git a/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c b/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c
-index f80a21b0b..8573f56ec 100644
+index 899d48e3ca..8573f56ec3 100644
 --- a/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c
 +++ b/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c
-@@ -839,15 +839,21 @@ SmmStoreLibInitialize (
-   // Mark the memory mapped store as MMIO memory
+@@ -836,20 +836,24 @@ SmmStoreLibInitialize (
+   }
+ 
+   //
+-  // Mark the memory mapped store as MMIO memory.
+-  // GetMemorySpaceDescriptor succeeds for NonExistent ranges, so treat any
+-  // non-MMIO type like a missing mapping and AddMemorySpace.
++  // Mark the memory mapped store as MMIO memory
    //
    Status = gDS->GetMemorySpaceDescriptor (mSmmStoreInfo->MmioAddress, &GcdDescriptor);
--  if (EFI_ERROR (Status)) {
+-  if (EFI_ERROR (Status) || (GcdDescriptor.GcdMemoryType != EfiGcdMemoryTypeMemoryMappedIo)) {
 +  if (EFI_ERROR (Status) || (GcdDescriptor.GcdMemoryType == EfiGcdMemoryTypeNonExistent)) {
      DEBUG ((
        DEBUG_INFO,
--      "%a: No memory space descriptor for com buffer found\n",
+-      "%a: No MMIO descriptor for SmmStore found\n",
 +      "%a: No memory space descriptor for the mapped store found\n",
        __func__
        ));
  
      //
--    // Add a new entry if not covered by existing mapping
+-    // Add a new entry if not covered by an existing MMIO mapping
 +    // Add a new entry if not covered by existing mapping, and mark it as
 +    // runtime. GetMemorySpaceDescriptor() succeeds on a hole of the map too,
 +    // with EfiGcdMemoryTypeNonExistent: the capabilities and attributes set
@@ -82,20 +94,32 @@ index f80a21b0b..8573f56ec 100644
      //
      Status = gDS->AddMemorySpace (
                      EfiGcdMemoryTypeMemoryMappedIo,
-@@ -855,7 +861,27 @@ SmmStoreLibInitialize (
+@@ -857,46 +861,49 @@ SmmStoreLibInitialize (
                      mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
                      EFI_MEMORY_UC | EFI_MEMORY_RUNTIME
                      );
 -    ASSERT_EFI_ERROR (Status);
+-    if (EFI_ERROR (Status)) {
+-      return Status;
 +    if (!EFI_ERROR (Status)) {
 +      Status = gDS->SetMemorySpaceAttributes (
 +                      mSmmStoreInfo->MmioAddress,
 +                      mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
 +                      EFI_MEMORY_RUNTIME
 +                      );
-+    }
-+
-+    if (EFI_ERROR (Status)) {
+     }
+ 
+-    //
+-    // Mark as runtime service
+-    //
+-    Status = gDS->SetMemorySpaceAttributes (
+-                    mSmmStoreInfo->MmioAddress,
+-                    mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
+-                    EFI_MEMORY_RUNTIME
+-                    );
+-    ASSERT_EFI_ERROR (Status);
+     if (EFI_ERROR (Status)) {
+-      return Status;
 +      //
 +      // The store works without, through SMM: only its runtime mapping is
 +      // missing, and the variable driver does not reclaim at runtime then.
@@ -107,7 +131,43 @@ index f80a21b0b..8573f56ec 100644
 +        mSmmStoreInfo->MmioAddress,
 +        Status
 +        ));
-+    }
+     }
    } else {
      Status = gDS->SetMemorySpaceCapabilities (
-       mSmmStoreInfo->MmioAddress,
+-                    mSmmStoreInfo->MmioAddress,
+-                    mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
+-                    GcdDescriptor.Capabilities | EFI_MEMORY_RUNTIME
+-                    );
++      mSmmStoreInfo->MmioAddress,
++      mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
++      GcdDescriptor.Capabilities | EFI_MEMORY_RUNTIME
++      );
+     ASSERT_EFI_ERROR (Status);
+     if (EFI_ERROR (Status)) {
+-      DEBUG ((DEBUG_INFO, "%a: SetMemorySpaceCapabilities failed\n", __func__));
++      DEBUG ((DEBUG_INFO, "%a:%d SetMemorySpaceCapabilities failed\n", __func__, __LINE__));
+       return Status;
+     }
+-
+     //
+     // Mark as runtime service
+     //
+     Status = gDS->SetMemorySpaceAttributes (
+-                    mSmmStoreInfo->MmioAddress,
+-                    mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
+-                    GcdDescriptor.Attributes | EFI_MEMORY_RUNTIME
+-                    );
++      mSmmStoreInfo->MmioAddress,
++      mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
++      GcdDescriptor.Attributes | EFI_MEMORY_RUNTIME
++      );
+     ASSERT_EFI_ERROR (Status);
+     if (EFI_ERROR (Status)) {
+-      DEBUG ((DEBUG_INFO, "%a: SetMemorySpaceAttributes failed\n", __func__));
++      DEBUG ((DEBUG_INFO, "%a:%d SetMemorySpaceAttributes failed\n", __func__, __LINE__));
+       return Status;
+     }
+   }
+-- 
+2.43.0
+

@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matt DeVillier <matt.devillier@gmail.com>
+Date: Wed, 29 Oct 2025 15:34:54 -0500
+Subject: [PATCH] BaseSerialPortLib16550: Avoid reinitializing serial port or
+ setting attributes
+
+[ouroBIOS: commit 535c02ba0561 of MrChromebox's edk2, as it is]
+
+This isn't necessary to do more than once, and doing so causes corruption
+of serial output on modern AMD platforms (Zen+). If line control already
+matches, skip UART register writes rather than probing/rewriting the
+divisor.
+
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ .../BaseSerialPortLib16550.c                  | 45 ++++++++++++-------
+ 1 file changed, 29 insertions(+), 16 deletions(-)
+
+diff --git a/MdeModulePkg/Library/BaseSerialPortLib16550/BaseSerialPortLib16550.c b/MdeModulePkg/Library/BaseSerialPortLib16550/BaseSerialPortLib16550.c
+index 3739980255649ae182ea647ee7b05e446ebf7810..17572e9caf3c249d57ddbc381bc2a04f01b05fe2 100644
+--- a/MdeModulePkg/Library/BaseSerialPortLib16550/BaseSerialPortLib16550.c
++++ b/MdeModulePkg/Library/BaseSerialPortLib16550/BaseSerialPortLib16550.c
+@@ -493,8 +493,8 @@ SerialPortInitialize (
+   RETURN_STATUS  Status;
+   UINTN          SerialRegisterBase;
+   UINT32         Divisor;
+-  UINT32         CurrentDivisor;
+-  BOOLEAN        Initialized;
++  UINT8          CurrentLcr;
++
+ 
+   //
+   // Perform platform specific initialization required to enable use of the 16550 device
+@@ -522,26 +522,23 @@ SerialPortInitialize (
+     return RETURN_DEVICE_ERROR;
+   }
+ 
++
+   //
+   // See if the serial port is already initialized
++  // If line control is correct, trust that baud rate is also correct
++  // to avoid writing to UART registers during initialization check
+   //
+-  Initialized = TRUE;
+-  if ((SerialPortReadRegister (SerialRegisterBase, R_UART_LCR) & 0x3F) != (PcdGet8 (PcdSerialLineControl) & 0x3F)) {
+-    Initialized = FALSE;
+-  }
+-
+-  SerialPortWriteRegister (SerialRegisterBase, R_UART_LCR, (UINT8)(SerialPortReadRegister (SerialRegisterBase, R_UART_LCR) | B_UART_LCR_DLAB));
+-  CurrentDivisor  =  SerialPortReadRegister (SerialRegisterBase, R_UART_BAUD_HIGH) << 8;
+-  CurrentDivisor |= (UINT32)SerialPortReadRegister (SerialRegisterBase, R_UART_BAUD_LOW);
+-  SerialPortWriteRegister (SerialRegisterBase, R_UART_LCR, (UINT8)(SerialPortReadRegister (SerialRegisterBase, R_UART_LCR) & ~B_UART_LCR_DLAB));
+-  if (CurrentDivisor != Divisor) {
+-    Initialized = FALSE;
+-  }
++  CurrentLcr = SerialPortReadRegister (SerialRegisterBase, R_UART_LCR);
+ 
+-  if (Initialized) {
++  if ((CurrentLcr & 0x3F) == (PcdGet8 (PcdSerialLineControl) & 0x3F)) {
++    //
++    // Serial port is already properly initialized, return success
++    // without touching any UART registers to avoid disrupting output
++    //
+     return RETURN_SUCCESS;
+   }
+ 
++
+   //
+   // Wait for the serial port to be ready.
+   // Verify that both the transmit FIFO and the shift register are empty.
+@@ -981,6 +978,7 @@ SerialPortSetAttributes (
+   UINT8   LcrData;
+   UINT8   LcrParity;
+   UINT8   LcrStop;
++  UINT8   CurrentLcr;
+ 
+   SerialRegisterBase = GetSerialRegisterBase ();
+   if (SerialRegisterBase == 0) {
+@@ -1107,6 +1105,22 @@ SerialPortSetAttributes (
+     Divisor++;
+   }
+ 
++  //
++  // Calculate expected LCR value
++  //
++  Lcr = (UINT8)((LcrParity << 3) | (LcrStop << 2) | LcrData);
++
++  //
++  // Check if UART already has the correct settings
++  // If line control matches, assume baud rate is also correct to avoid
++  // any UART register writes that could disrupt serial output
++  //
++  CurrentLcr = SerialPortReadRegister (SerialRegisterBase, R_UART_LCR);
++  if ((CurrentLcr & 0x3F) == (Lcr & 0x3F)) {
++    return RETURN_SUCCESS;
++  }
++
++
+   //
+   // Configure baud rate
+   //
+@@ -1118,7 +1132,6 @@ SerialPortSetAttributes (
+   // Clear DLAB and configure Data Bits, Parity, and Stop Bits.
+   // Strip reserved bits from line control value
+   //
+-  Lcr = (UINT8)((LcrParity << 3) | (LcrStop << 2) | LcrData);
+   SerialPortWriteRegister (SerialRegisterBase, R_UART_LCR, (UINT8)(Lcr & 0x3F));
+ 
+   return RETURN_SUCCESS;

@@ -1,0 +1,157 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Smith-Denny <osde@microsoft.com>
+Date: Wed, 8 Jul 2026 10:19:35 -0700
+Subject: [PATCH] MdeModulePkg: DXE: Adjust Setting Memory Protections With NX
+ Compat Mode
+
+[ouroBIOS: commit e64d9a5c9d2d of MrChromebox's edk2, as it is]
+
+When NX compatibility mode is enabled, all newly allocated memory must
+be mapped RWX. The current memory protection logic checks if NX
+protections are requested for a memory type and if so, set XP on
+the region.
+
+However, memory protections are not removed on FreePages(); this has
+previously been rejected in
+https://github.com/tianocore/edk2/issues/11074. As such, after
+compatibility mode has been enabled we must explicitly set RWX
+on newly allocated memory; otherwise XP can still be present from
+when the memory was previously allocated.
+
+This leads to a complication when a new page table page must be
+allocated to satisfy this memory attribute change. We can end up
+in an endless recursion of:
+- AllocatePages()
+- gCpu->SetMemoryAttributes()
+- AllocatePages()
+- ...
+
+On x64, this is handled by having a preallocated pool of page table
+pages. This approach was rejected for ARM64 here:
+https://github.com/tianocore/edk2/pull/6286.
+
+At this point we are already in NX compatibility mode and so memory
+protections are partially disabled, at this point it doesn't matter
+whether the page table pages are allocated as NX or not (chances are
+they will be as long as they aren't allocated from pages that were
+allocated after compatibility mode started and since freed).
+
+So, we just need to prevent the endless recursion, which
+mSettingAttributes is introduced to prevent. When a page table page
+is allocated in the middle of another AllocatePages() call, memory
+attributes will not be applied on the page table page. This only
+occurs after NX compatibility mode has been entered.
+
+Signed-off-by: Oliver Smith-Denny <osde@microsoft.com>
+---
+ MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c | 68 +++++++++++++++----
+ 1 file changed, 56 insertions(+), 12 deletions(-)
+
+diff --git a/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c b/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
+index d5d3f4bdcb581fc2835e614ebe192000a46cd6fc..949094acf27a7014f315d97dc6f3e4321c750ba4 100644
+--- a/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
++++ b/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
+@@ -67,6 +67,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
+ 
+ static UINT32   mImageProtectionPolicy;
+ static BOOLEAN  mIsNxCompatibilityModeActive = FALSE;
++static BOOLEAN  mSettingAttributes           = FALSE;
+ 
+ extern LIST_ENTRY  mGcdMemorySpaceMap;
+ 
+@@ -1496,7 +1497,7 @@ IsInSmm (
+   Manage memory permission attributes on a memory range, according to the
+   configured DXE memory protection policy.
+ 
+-  @param  OldType           The old memory type of the range
++  @param  OldType           The old memory type of the range or EfiMaxMemoryType if this is newly added memory
+   @param  NewType           The new memory type of the range
+   @param  Memory            The base address of the range
+   @param  Length            The size of the range (in bytes)
+@@ -1518,8 +1519,10 @@ ApplyMemoryProtectionPolicy (
+   IN  UINT64                Length
+   )
+ {
+-  UINT64  OldAttributes;
+-  UINT64  NewAttributes;
++  UINT64      OldAttributes;
++  UINT64      NewAttributes;
++  EFI_STATUS  Status;
++  EFI_TPL     OldTpl;
+ 
+   //
+   // The policy configured in PcdDxeNxMemoryProtectionPolicy
+@@ -1545,6 +1548,18 @@ ApplyMemoryProtectionPolicy (
+     return EFI_SUCCESS;
+   }
+ 
++  //
++  // Check that the memory types are valid. EfiMaxMemoryType is allowed for OldType
++  // to indicate this is newly added memory.
++  //
++  if (((OldType > EfiMaxMemoryType) && (OldType < MEMORY_TYPE_OEM_RESERVED_MIN)) ||
++      ((NewType >= EfiMaxMemoryType) && (NewType < MEMORY_TYPE_OEM_RESERVED_MIN)))
++  {
++    DEBUG ((DEBUG_ERROR, "Invalid memory type: OldType=%d, NewType=%d\n", OldType, NewType));
++    ASSERT (FALSE);
++    return EFI_INVALID_PARAMETER;
++  }
++
+   //
+   // Don't overwrite Guard pages, which should be the first and/or last page,
+   // if any.
+@@ -1574,16 +1589,45 @@ ApplyMemoryProtectionPolicy (
+   //
+   NewAttributes = GetPermissionAttributeForMemoryType (NewType);
+ 
+-  if (OldType != EfiMaxMemoryType) {
+-    OldAttributes = GetPermissionAttributeForMemoryType (OldType);
+-    if (OldAttributes == NewAttributes) {
+-      // policy is the same between OldType and NewType
+-      return EFI_SUCCESS;
++  // Raise to TPL_NOTIFY (the same as the memory lock) here to protect against timer callbacks from
++  // allocating memory and not getting XP removed if we are in NX compatibility mode. Timer callbacks
++  // run at TPL_NOTIFY or lower, so we won't be preempted. Per UEFI spec, memory allocation services
++  // can only be called at TPL_NOTIFY or lower as well (and the lock there will enforce that). We can't
++  // hold the memory lock itself while running this function because gCpu->SetMemorySpaceAttributes() may
++  // allocate memory and we'd get a recursive lock acquisition.
++  OldTpl = gBS->RaiseTPL (TPL_NOTIFY);
++
++  // If NX compatibility mode is active, we need to always apply the new attributes because they may differ from
++  // previously set attributes.
++  if (!mIsNxCompatibilityModeActive) {
++    if (OldType != EfiMaxMemoryType) {
++      OldAttributes = GetPermissionAttributeForMemoryType (OldType);
++      if (OldAttributes == NewAttributes) {
++        // policy is the same between OldType and NewType
++        Status = EFI_SUCCESS;
++        goto Done;
++      }
++    } else if (NewAttributes == 0) {
++      // newly added region of a type that does not require protection
++      Status = EFI_SUCCESS;
++      goto Done;
+     }
+-  } else if (NewAttributes == 0) {
+-    // newly added region of a type that does not require protection
+-    return EFI_SUCCESS;
++  } else if (mSettingAttributes) {
++    // If we are already setting attributes, then we are in the case where CpuDxe is allocating more page table
++    // pages while we are trying to set attributes on a memory range. Just return success here, CpuDxe can manage
++    // the permissions on its page table pages. X64 will preallocate page table pages and AARCH64 sets all free memory
++    // to be EFI_MEMORY_XP on initialization. We are also already in NX compatibility mode, so memory protection guarantees
++    // are off. This only becomes a problem after NX compatibility mode is activated because free memory may still have XP
++    // set on it that needs to get removed.
++    Status = EFI_SUCCESS;
++    goto Done;
+   }
+ 
+-  return gCpu->SetMemoryAttributes (gCpu, Memory, Length, NewAttributes);
++  mSettingAttributes = TRUE;
++  Status             = gCpu->SetMemoryAttributes (gCpu, Memory, Length, NewAttributes);
++  mSettingAttributes = FALSE;
++
++Done:
++  gBS->RestoreTPL (OldTpl);
++  return Status;
+ }

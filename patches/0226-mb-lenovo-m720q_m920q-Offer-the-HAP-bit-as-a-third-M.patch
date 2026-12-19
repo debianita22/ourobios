@@ -266,10 +266,10 @@ index 75aab61e7d..b2ffa7193f 100644
  		memupd->FspmTestConfig.SkipMbpHob = 1;
  		printk(BIOS_INFO, "ME disabled: no HECI retries or MBP read in FSP-M\n");
 diff --git a/src/soc/intel/common/block/cse/cse.c b/src/soc/intel/common/block/cse/cse.c
-index 324c44ff2b..b47b513fb9 100644
+index 984f296221..9ba06e65c7 100644
 --- a/src/soc/intel/common/block/cse/cse.c
 +++ b/src/soc/intel/common/block/cse/cse.c
-@@ -1419,6 +1419,26 @@ static void cse_set_state(struct device *dev)
+@@ -1446,6 +1446,26 @@ static void cse_set_state(struct device *dev)
  
  	printk(BIOS_DEBUG, "CMOS: me_state = %u\n", cmos_me_state);
  

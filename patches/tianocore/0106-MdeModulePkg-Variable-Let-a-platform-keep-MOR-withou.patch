@@ -30,12 +30,12 @@ does what it did. No EDK2 build here.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
 diff --git a/MdeModulePkg/MdeModulePkg.dec b/MdeModulePkg/MdeModulePkg.dec
-index 6ac73e6ce1aa2040016be5c0d4f2ec1ce0c3cc32..ff3169f06cb9ba5bbb80790d7000db0eafd9d388 100644
+index 644f86056b83949102179f6498e0bc08d6a6f4dc..e111975d79d8b1d230b1db0f5b3869290c213c0b 100644
 --- a/MdeModulePkg/MdeModulePkg.dec
 +++ b/MdeModulePkg/MdeModulePkg.dec
-@@ -1037,6 +1037,17 @@
+@@ -1055,6 +1055,17 @@
    #           will still be loaded, but memory protections will not be disabled.
-   gEfiMdeModulePkgTokenSpaceGuid.PcdAllowMemoryProtectionsCompatibilityMode|TRUE|BOOLEAN|0x00010081
+   gEfiMdeModulePkgTokenSpaceGuid.PcdAllowNxCompatibilityMode|TRUE|BOOLEAN|0x00010081
  
 +  ## Indicates if the variable driver without SMM keeps the TCG MOR variable
 +  #  MemoryOverwriteRequestControl, for a platform that honors the request of
@@ -117,5 +117,5 @@ index b5e8bf6067..189ce1f856 100644
  [Depex]
    TRUE
 -- 
-2.47.3
+2.43.0
 

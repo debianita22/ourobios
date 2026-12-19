@@ -62,7 +62,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  2 files changed, 232 insertions(+), 35 deletions(-)
 
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-index 3f068c44a9..3d77b5e8f6 100644
+index 909f150fa..e02d4a9c0 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
 @@ -10,6 +10,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -73,7 +73,7 @@ index 3f068c44a9..3d77b5e8f6 100644
  
  /**
    Signal EndOfDxe event and install SMM Ready to lock protocol.
-@@ -312,6 +313,189 @@ PlatformSecureBootOn (
+@@ -360,6 +361,189 @@ PlatformSecureBootOn (
    return !EFI_ERROR (Status) && (SecureBoot == SECURE_BOOT_MODE_ENABLE);
  }
  
@@ -263,7 +263,7 @@ index 3f068c44a9..3d77b5e8f6 100644
  EFI_HANDLE BootManagerEntryNotifyHandle1;
  EFI_HANDLE BootManagerEntryNotifyHandle2;
  EFI_HANDLE BootManagerContinueNotifyHandle;
-@@ -466,6 +650,12 @@ PlatformBootManagerBeforeConsole (
+@@ -514,6 +698,12 @@ PlatformBootManagerBeforeConsole (
    EFI_BOOT_MANAGER_LOAD_OPTION  BootOption;
    BOOLEAN                       ConsoleInitialized;
  
@@ -276,8 +276,8 @@ index 3f068c44a9..3d77b5e8f6 100644
    //
    // Register ENTER as CONTINUE key
    //
-@@ -614,41 +804,47 @@ PlatformBootManagerAfterConsole (
-     }
+@@ -669,41 +859,47 @@ PlatformBootManagerAfterConsole (
+     return;
    }
  
 -  if (FixedPcdGetBool (PcdBootManagerEscape)) {
@@ -359,7 +359,7 @@ index 3f068c44a9..3d77b5e8f6 100644
    }
  }
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
-index 671d3204f2..cedb9339a8 100644
+index 671d3204f..cedb9339a 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
 @@ -67,7 +67,7 @@

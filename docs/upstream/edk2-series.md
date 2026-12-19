@@ -45,8 +45,8 @@ the package's) on `master`: *yes*, *3-way* (applies with a merge), or
 | `94a2365` | Matt DeVillier | UefiPayloadPkg: Pass coreboot boot media params to DXE | none found | 3-way |
 
 So: four are open in MrChromebox's own pull requests (`9b3274a`,
-`ad284e9`, `dde0798`, `40a1b7a`); half of `b8d0242` is merged and comes
-with the next stable tag; four were proposed by Star Labs and closed
+`ad284e9`, `dde0798`, `40a1b7a`); half of `b8d0242` is merged and is in
+`edk2-stable202611`; four were proposed by Star Labs and closed
 without a merge (`fc55cf0`, `6128cce`, `42865d9`, and capsule work close
 to `6c7b28d`); the other thirteen have not been proposed.
 
@@ -64,8 +64,11 @@ bootloader owns them.
 - For the open pull requests (#13000, #13004, #12761, #13015): the
   result on the M920x and the W541, where each is in the payload of the
   ROMs since v1.6.0, as a comment on the pull request.
-- When the tag moves past `1d8f64df1`, `tianocore/0029` keeps only the
-  `BmBoot.c` half of `b8d0242` (`tools/edk2-import.py` makes it again).
+- `edk2-stable202611` has `1d8f64df1`: when the tag moves to it, with
+  MrChromebox's branch, `tianocore/0029` keeps only the `BmBoot.c` half
+  of `b8d0242` (`tools/edk2-import.py` makes it again; a trial rebase of
+  the series on that tag gives just that,
+  [docs/edk2-migration.md](../edk2-migration.md#edk2-stable202611-issue-16)).
 - The rest waits for its authors. Asking MrChromebox, whose branch
   carries them all, which ones he means to send is the first step; the
   owner of the repository decides whether and how to ask.

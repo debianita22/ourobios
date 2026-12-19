@@ -1,0 +1,512 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Oliver Smith-Denny <osde@microsoft.com>
+Date: Wed, 8 Jul 2026 10:10:18 -0700
+Subject: [PATCH] MdeModulePkg: Add NX Compatibility Mode Functionality
+
+[ouroBIOS: commit 5cb25f0fe26e of MrChromebox's edk2, as it is]
+
+This commit adds the functions that will comprise
+NX compatibility mode, but they are not called yet.
+
+NX compatibility mode enables running bootloaders
+and Option ROMs that violate memory protections and
+would otherwise crash the system.
+
+This is a living list, based on observed behaviors of
+modules, that is is expected to be updated to maintain
+compatibility with shipped applications.
+
+The current heuristic that is used to enter NX compatibility
+mode is when an EFI_APPLICATION is loaded that does not
+have the NX_COMPAT DLL_CHARACTERISTIC set. There is industry
+consensus on using this flag to indicate support for running
+with memory protections enabled. edk2 already sets this flag
+on all binaries with 4K section alignment.
+
+When NX compatibility mode is entered, the following occurs:
+- The memory attributes protocol is uninstalled. This has been
+  observed to be incorrectly used to set all of a bootloader's
+  memory as NX, then attempt to set a non-page aligned size to
+  executable which fails, and the bootloader jumps to an NX page.
+- Map page 0 as RWX. It has been observed that bootloader's can
+  attempt to directly access this page to try to find legacy boot
+  structures.
+- Map the legacy boot writeback region as RWX (if this is part of
+  system memory) as it has been observed that bootloaders attempt
+  to directly access this region to look for legacy structures.
+- Allocate all new memory as RWX. It has been observed that bootloaders
+  will attempt to chainload another application and not set the region
+  as executable.
+- Image memory protections will not be applied, for the same reason.
+- An event is fired for any platform code that would like to take
+  action.
+
+Signed-off-by: Oliver Smith-Denny <osde@microsoft.com>
+---
+ MdeModulePkg/Core/Dxe/DxeMain.h               |  12 +
+ MdeModulePkg/Core/Dxe/DxeMain.inf             |   4 +
+ MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c | 326 ++++++++++++++++--
+ .../Guid/NxCompatibilityModeActivatedEvent.h  |  14 +
+ MdeModulePkg/MdeModulePkg.dec                 |   4 +
+ 5 files changed, 339 insertions(+), 21 deletions(-)
+ create mode 100644 MdeModulePkg/Include/Guid/NxCompatibilityModeActivatedEvent.h
+
+diff --git a/MdeModulePkg/Core/Dxe/DxeMain.h b/MdeModulePkg/Core/Dxe/DxeMain.h
+index e6b2776325e7c49e74fcf3ea7afb5b04c5f7bd3f..f536e9108e170facf071ece3b464b3cd60ef2abc 100644
+--- a/MdeModulePkg/Core/Dxe/DxeMain.h
++++ b/MdeModulePkg/Core/Dxe/DxeMain.h
+@@ -2802,3 +2802,15 @@ EFI_STATUS
+ CoreInitializeHandleServices (
+   VOID
+   );
++
++/**
++  Activate NX compatibility mode to disable memory protections for non-NX_COMPAT EFI_APPLICATIONS.
++
++  @param PeMachineType      The machine type of the PE image.
++
++**/
++VOID
++EFIAPI
++ActivateNxCompatibilityMode (
++  UINT16  PeMachineType
++  );
+diff --git a/MdeModulePkg/Core/Dxe/DxeMain.inf b/MdeModulePkg/Core/Dxe/DxeMain.inf
+index 39f92c9bd2344949f8ad4b380b4d9a533db17b42..a488769a53dbc0a5c035492444ca66b60f02d07d 100644
+--- a/MdeModulePkg/Core/Dxe/DxeMain.inf
++++ b/MdeModulePkg/Core/Dxe/DxeMain.inf
+@@ -98,6 +98,9 @@
+   ImagePropertiesRecordLib
+   OrderedCollectionLib
+ 
++[LibraryClasses.X64]
++  SafeIntLib
++
+ [Guids]
+   gEfiEventMemoryMapChangeGuid                  ## PRODUCES             ## Event
+   gEfiEventVirtualAddressChangeGuid             ## CONSUMES             ## Event
+@@ -126,6 +129,7 @@
+   gEfiMemoryAttributesTableGuid                 ## SOMETIMES_PRODUCES   ## SystemTable
+   gEfiEndOfDxeEventGroupGuid                    ## SOMETIMES_CONSUMES   ## Event
+   gEfiHobMemoryAllocStackGuid                   ## SOMETIMES_CONSUMES   ## SystemTable
++  gNxCompatibilityModeActivatedEventGuid        ## SOMETIMES_PRODUCES   ## Event
+ 
+ [Ppis]
+   gEfiVectorHandoffInfoPpiGuid                  ## UNDEFINED # HOB
+diff --git a/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c b/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
+index 308bfaf24d98bf4120e8345906a9805407071523..d5d3f4bdcb581fc2835e614ebe192000a46cd6fc 100644
+--- a/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
++++ b/MdeModulePkg/Core/Dxe/Misc/MemoryProtection.c
+@@ -28,6 +28,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
+ #include <Library/BaseLib.h>
+ #include <Library/BaseMemoryLib.h>
+ #include <Library/MemoryAllocationLib.h>
++#include <Library/SafeIntLib.h>
+ #include <Library/UefiBootServicesTableLib.h>
+ #include <Library/DxeServicesTableLib.h>
+ #include <Library/DebugLib.h>
+@@ -62,7 +63,10 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
+ #define PREVIOUS_MEMORY_DESCRIPTOR(MemoryDescriptor, Size) \
+   ((EFI_MEMORY_DESCRIPTOR *)((UINT8 *)(MemoryDescriptor) - (Size)))
+ 
+-UINT32  mImageProtectionPolicy;
++#define LEGACY_BIOS_WB_LENGTH  0xA0000
++
++static UINT32   mImageProtectionPolicy;
++static BOOLEAN  mIsNxCompatibilityModeActive = FALSE;
+ 
+ extern LIST_ENTRY  mGcdMemorySpaceMap;
+ 
+@@ -544,10 +548,13 @@ UnprotectUefiImage (
+ 
+ /**
+   Disable NULL pointer detection. This is a workaround resort in
+-  order to skip unfixable NULL pointer access issues detected in OptionROM or
+-  boot loaders.
++  order to skip unfixable NULL pointer access issues detected in bootloaders.
++
++  @return EFI_SUCCESS   The NULL pointer detection was successfully disabled or page 0 is not part of
++                        system memory.
++  @return Others        Page 0 is part of system memory but could not be remapped.
+ **/
+-VOID
++EFI_STATUS
+ DisableNullDetection (
+   VOID
+   )
+@@ -559,7 +566,12 @@ DisableNullDetection (
+   // Disable NULL pointer detection by enabling first 4K page
+   //
+   Status = CoreGetMemorySpaceDescriptor (0, &Desc);
+-  ASSERT_EFI_ERROR (Status);
++
++  if (EFI_ERROR (Status)) {
++    DEBUG ((DEBUG_ERROR, "%a - Failed to get memory space descriptor for page 0 - %r\n", __func__, Status));
++    ASSERT_EFI_ERROR (Status);
++    return EFI_NOT_FOUND;
++  }
+ 
+   // Only re-enable the null page if it is system memory. If this page belongs to
+   // another memory type or is unmapped in general, leave it RP
+@@ -569,16 +581,7 @@ DisableNullDetection (
+       "%a - Not disabling null detection as page 0 is not marked as system memory\n",
+       __func__
+       ));
+-    return;
+-  }
+-
+-  if ((Desc.Capabilities & EFI_MEMORY_RP) == 0) {
+-    Status = CoreSetMemorySpaceCapabilities (
+-               0,
+-               EFI_PAGE_SIZE,
+-               Desc.Capabilities | EFI_MEMORY_RP
+-               );
+-    ASSERT_EFI_ERROR (Status);
++    return EFI_SUCCESS;
+   }
+ 
+   Status = CoreSetMemorySpaceAttributes (
+@@ -586,14 +589,13 @@ DisableNullDetection (
+              EFI_PAGE_SIZE,
+              Desc.Attributes & ~EFI_MEMORY_RP
+              );
+-  ASSERT_EFI_ERROR (Status);
+ 
+-  //
+-  // Page 0 might have be allocated to avoid misuses. Free it here anyway.
+-  //
+-  CoreFreePages (0, 1);
++  if (EFI_ERROR (Status)) {
++    DEBUG ((DEBUG_ERROR, "%a - Failed to map page 0 - %r\n", __func__, Status));
++    ASSERT_EFI_ERROR (Status);
++  }
+ 
+-  return;
++  return Status;
+ }
+ 
+ /**
+@@ -616,6 +618,288 @@ DisableNullDetectionAtTheEndOfDxe (
+   return;
+ }
+ 
++/**
++  Uninstalls the Memory Attribute Protocol from all handles.
++
++  @return EFI_SUCCESS     The Memory Attribute Protocol was successfully uninstalled from all handles.
++  @return Others          Failed to uninstall the Memory Attribute Protocol from all handles.
++**/
++EFI_STATUS
++EFIAPI
++UninstallMemoryAttributeProtocol (
++  VOID
++  )
++{
++  EFI_STATUS                     Status;
++  EFI_STATUS                     Status2;
++  UINTN                          HandleCount;
++  UINTN                          Index;
++  EFI_HANDLE                     *HandleBuffer;
++  EFI_MEMORY_ATTRIBUTE_PROTOCOL  *MemoryAttributeProtocol;
++
++  if (gMemoryAttributeProtocol == NULL) {
++    // it is possible the Memory Attribute Protocol was never installed, so just return
++    // if we never got notified about it.
++    return EFI_SUCCESS;
++  }
++
++  Status2 = EFI_SUCCESS;
++
++  Status = gBS->LocateHandleBuffer (
++                  ByProtocol,
++                  &gEfiMemoryAttributeProtocolGuid,
++                  NULL,
++                  &HandleCount,
++                  &HandleBuffer
++                  );
++
++  if (EFI_ERROR (Status)) {
++    DEBUG ((DEBUG_ERROR, "%a - Failed to locate Memory Attribute Protocol handles - %r\n", __func__, Status));
++    ASSERT_EFI_ERROR (Status);
++    return Status;
++  }
++
++  if (HandleCount > 1) {
++    // if we found multiple instances, we'll continue to uninstall, but assert because the platform is misconfigured
++    DEBUG ((DEBUG_WARN, "%a - Multiple Memory Attribute Protocol instances - unexpected\n", __func__));
++    ASSERT (FALSE);
++  }
++
++  for (Index = 0; Index < HandleCount; Index++) {
++    Status = gBS->OpenProtocol (
++                    HandleBuffer[Index],
++                    &gEfiMemoryAttributeProtocolGuid,
++                    (VOID **)&MemoryAttributeProtocol,
++                    gImageHandle,
++                    NULL,
++                    EFI_OPEN_PROTOCOL_GET_PROTOCOL
++                    );
++
++    if (EFI_ERROR (Status)) {
++      DEBUG ((DEBUG_ERROR, "%a - Failed to open Memory Attribute Protocol on handle %p - %r\n", __func__, HandleBuffer[Index], Status));
++      ASSERT_EFI_ERROR (Status);
++      Status2 = Status;
++      continue;
++    }
++
++    DEBUG ((DEBUG_INFO, "%a - Uninstalling Memory Attribute Protocol from handle %p - %r\n", __func__, HandleBuffer[Index], Status));
++
++    Status = gBS->UninstallMultipleProtocolInterfaces (
++                    HandleBuffer[Index],
++                    &gEfiMemoryAttributeProtocolGuid,
++                    MemoryAttributeProtocol,
++                    NULL
++                    );
++
++    if (EFI_ERROR (Status)) {
++      DEBUG ((DEBUG_ERROR, "%a - Failed to uninstall Memory Attribute Protocol on handle %p - %r\n", __func__, HandleBuffer[Index], Status));
++      Status2 = Status;
++      ASSERT_EFI_ERROR (Status);
++      continue;
++    }
++  }
++
++  if (HandleBuffer != NULL) {
++    FreePool (HandleBuffer);
++  }
++
++  gMemoryAttributeProtocol = NULL;
++  return Status2;
++}
++
++/**
++  Sets the given memory range to be RWX. This is intended to be called when activating NX compatibility mode.
++
++  @param[in] BaseAddress  The base address of the memory range.
++  @param[in] Length       The length of the memory range.
++
++  @return EFI_SUCCESS     The memory range was successfully set to RWX.
++  @return Others          Failed to set the memory range to RWX. It may be partially mapped RWX.
++**/
++static
++EFI_STATUS
++SetMemoryRangeAttributesRwx (
++  EFI_PHYSICAL_ADDRESS  BaseAddress,
++  UINT64                Length
++  )
++{
++  EFI_STATUS                       Status;
++  EFI_GCD_MEMORY_SPACE_DESCRIPTOR  Desc;
++  UINT64                           DescLengthFromStart;
++  EFI_PHYSICAL_ADDRESS             EndAddress;
++
++  Status     = EFI_SUCCESS;
++  EndAddress = BaseAddress + Length;
++
++  if (gCpu == NULL) {
++    DEBUG ((
++      DEBUG_ERROR,
++      "%a cannot remap arch specific memory as RWX because the CPU arch protocol is missing\n",
++      __func__
++      ));
++    return EFI_NOT_READY;
++  }
++
++  // Ensure that this memory is marked as system memory. If it is not system memory, do not change
++  // the memory attributes as we do not want to map something that shouldn't be mapped or map something
++  // incorrectly
++  while (BaseAddress < EndAddress) {
++    Status = CoreGetMemorySpaceDescriptor (BaseAddress, &Desc);
++    if (EFI_ERROR (Status)) {
++      DEBUG ((
++        DEBUG_ERROR,
++        "%a - Failed to get memory space descriptor for address 0x%llx! Status = %r\n",
++        __func__,
++        BaseAddress,
++        Status
++        ));
++      return Status;
++    }
++
++    // find the length from Start to the end of this descriptor, in the case Start != Desc.BaseAddress
++    // these should all be well formed descriptors, but use SafeIntLib functions just to be sure we don't
++    // over/underflow
++    Status = SafeUint64Add (Desc.BaseAddress, Desc.Length, &DescLengthFromStart);
++    if (EFI_ERROR (Status)) {
++      DEBUG ((
++        DEBUG_ERROR,
++        "%a - Memory space descriptor has UINT64 overflowing address 0x%llx + length 0x%llx! Status = %r\n",
++        __func__,
++        Desc.BaseAddress,
++        Desc.Length,
++        Status
++        ));
++
++      // if we fail here this is very bad and means the GCD is malformed
++      ASSERT (FALSE);
++      return Status;
++    }
++
++    Status = SafeUint64Sub (DescLengthFromStart, BaseAddress, &DescLengthFromStart);
++    if (EFI_ERROR (Status)) {
++      DEBUG ((
++        DEBUG_ERROR,
++        "%a - Memory space descriptor has UINT64 underflowing address 0x%llx + length 0x%llx Start: 0x%llx! Status = %r\n",
++        __func__,
++        Desc.BaseAddress,
++        Desc.Length,
++        BaseAddress,
++        Status
++        ));
++
++      // if we fail here this is very bad and means the GCD is malformed
++      ASSERT (FALSE);
++      return Status;
++    }
++
++    // Ensure we only go up to EndAddress here, we know BaseAddress is less than it due to while condition
++    // We also know BaseAddress + DescLengthFromStart won't overflow because above we did a safe subtraction of
++    // BaseAddress from DescLengthFromStart
++    if (BaseAddress + DescLengthFromStart > EndAddress) {
++      Length = EndAddress - BaseAddress;
++    } else {
++      Length = DescLengthFromStart;
++    }
++
++    // remove this chunk from being remapped if it is not system memory
++    if (Desc.GcdMemoryType != EfiGcdMemoryTypeSystemMemory) {
++      DEBUG ((
++        DEBUG_WARN,
++        "%a Not mapping 0x%llx for 0x%llx as RWX because it is not system memory\n",
++        __func__,
++        Desc.BaseAddress,
++        Length
++        ));
++
++      // we know this doesn't overflow because we did a safe subtraction of BaseAddress from DescLengthFromStart above
++      BaseAddress += DescLengthFromStart;
++      continue;
++    }
++
++    // Map the memory as RWX.
++    Status = gCpu->SetMemoryAttributes (
++                     gCpu,
++                     BaseAddress,
++                     Length,
++                     Desc.Attributes & ~(EFI_MEMORY_ACCESS_MASK)
++                     );
++
++    if (EFI_ERROR (Status)) {
++      DEBUG ((
++        DEBUG_ERROR,
++        "%a failed to map 0x%llx for length 0x%llx as RWX\n",
++        __func__,
++        BaseAddress,
++        Length
++        ));
++
++      ASSERT_EFI_ERROR (Status);
++      return Status;
++    }
++
++    // we know this doesn't overflow because we did a safe subtraction of BaseAddress from DescLengthFromStart above
++    BaseAddress += DescLengthFromStart;
++  }
++
++  return EFI_SUCCESS;
++}
++
++/**
++  Activate NX compatibility mode to disable memory protections for non-NX_COMPAT EFI_APPLICATIONS.
++
++  @param PeMachineType      The machine type of the PE image.
++
++**/
++VOID
++EFIAPI
++ActivateNxCompatibilityMode (
++  UINT16  PeMachineType
++  )
++{
++  EFI_STATUS  Status;
++  BOOLEAN     Failed;
++
++  Failed = FALSE;
++
++  if (mIsNxCompatibilityModeActive) {
++    return;
++  }
++
++  DEBUG ((DEBUG_WARN, "%a - Activating NX Compatibility Mode!\n", __func__));
++
++  mIsNxCompatibilityModeActive = TRUE;
++  Status                       = DisableNullDetection ();
++  if (EFI_ERROR (Status)) {
++    Failed = TRUE;
++  }
++
++  Status = UninstallMemoryAttributeProtocol ();
++  if (EFI_ERROR (Status)) {
++    Failed = TRUE;
++  }
++
++  // only x86 is known to need architecture specific RWX regions.
++  switch (PeMachineType) {
++    case IMAGE_FILE_MACHINE_I386:
++    case IMAGE_FILE_MACHINE_X64:
++      Status = SetMemoryRangeAttributesRwx (0, LEGACY_BIOS_WB_LENGTH);
++      if (EFI_ERROR (Status)) {
++        Failed = TRUE;
++      }
++
++      break;
++    default:
++      break;
++  }
++
++  if (Failed) {
++    DEBUG ((DEBUG_ERROR, "%a - Failed to fully activate NX Compatibility Mode! Mitigations are partially applied, boot will continue\n", __func__));
++    ASSERT (FALSE);
++  }
++
++  CoreNotifySignalList (&gNxCompatibilityModeActivatedEventGuid);
++}
++
+ /**
+   Return the EFI memory permission attribute associated with memory
+   type 'MemoryType' under the configured DXE memory protection policy.
+diff --git a/MdeModulePkg/Include/Guid/NxCompatibilityModeActivatedEvent.h b/MdeModulePkg/Include/Guid/NxCompatibilityModeActivatedEvent.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..bed567d06cb792a74c0e196dc7d37e72699e2602
+--- /dev/null
++++ b/MdeModulePkg/Include/Guid/NxCompatibilityModeActivatedEvent.h
+@@ -0,0 +1,14 @@
++/** @file
++  Event group triggered when NX Compatibility Mode is activated.
++  Platforms can hook into this event to perform follow up actions.
++
++  Copyright (c) Microsoft Corporation.
++  SPDX-License-Identifier: BSD-2-Clause-Patent
++**/
++
++#pragma once
++
++#define NX_COMPATIBILITY_MODE_ACTIVATED_EVENT_GUID \
++   { 0x209BA820, 0xCE32, 0x49E1, { 0x95, 0xAE, 0x39, 0x43, 0x3D, 0xEF, 0xD5, 0xEE } }
++
++extern EFI_GUID  gNxCompatibilityModeActivatedEventGuid;
+diff --git a/MdeModulePkg/MdeModulePkg.dec b/MdeModulePkg/MdeModulePkg.dec
+index ab14318dd0301d7700db02efa6c2afbe709cdf53..2486c9cb9b2262d9cff61e4dcaa587c5d5434b4b 100644
+--- a/MdeModulePkg/MdeModulePkg.dec
++++ b/MdeModulePkg/MdeModulePkg.dec
+@@ -436,6 +436,10 @@
+   # {da383315-906b-486f-80db-847f268451e4}
+   gNVMeEnableCompleteEventGroupGuid = { 0xda383315, 0x906b, 0x486f, { 0x80, 0xdb, 0x84, 0x7f, 0x26, 0x84, 0x51, 0xe4 } }
+ 
++  ## Include/Guid/NxCompatibilityModeActivatedEvent.h
++  # This GUID is used to trigger the event group when NX compatibility mode is activated.
++  gNxCompatibilityModeActivatedEventGuid = { 0x209BA820, 0xCE32, 0x49E1, { 0x95, 0xAE, 0x39, 0x43, 0x3D, 0xEF, 0xD5, 0xEE } }
++
+   ## Used (similar to Variable Services) to communicate policies to the enforcement engine.
+   # {DA1B0D11-D1A7-46C4-9DC9-F3714875C6EB}
+   gVarCheckPolicyLibMmiHandlerGuid = { 0xda1b0d11, 0xd1a7, 0x46c4, { 0x9d, 0xc9, 0xf3, 0x71, 0x48, 0x75, 0xc6, 0xeb }}

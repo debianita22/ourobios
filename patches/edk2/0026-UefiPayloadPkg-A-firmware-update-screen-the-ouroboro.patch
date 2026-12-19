@@ -36,7 +36,6 @@ it since v1.3.6.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  .../Include/Library/UpdateScreenLib.h         |  54 +
  .../Include/Protocol/FirmwareUpdateStatus.h   |  77 ++
@@ -66,7 +65,7 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
 
 diff --git a/UefiPayloadPkg/Include/Library/UpdateScreenLib.h b/UefiPayloadPkg/Include/Library/UpdateScreenLib.h
 new file mode 100644
-index 000000000..ed0e5a4ff
+index 0000000000..ed0e5a4ff6
 --- /dev/null
 +++ b/UefiPayloadPkg/Include/Library/UpdateScreenLib.h
 @@ -0,0 +1,54 @@
@@ -126,7 +125,7 @@ index 000000000..ed0e5a4ff
 +#endif
 diff --git a/UefiPayloadPkg/Include/Protocol/FirmwareUpdateStatus.h b/UefiPayloadPkg/Include/Protocol/FirmwareUpdateStatus.h
 new file mode 100644
-index 000000000..bfde30352
+index 0000000000..bfde303521
 --- /dev/null
 +++ b/UefiPayloadPkg/Include/Protocol/FirmwareUpdateStatus.h
 @@ -0,0 +1,77 @@
@@ -208,7 +207,7 @@ index 000000000..bfde30352
 +
 +#endif
 diff --git a/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmLib.c b/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmLib.c
-index 4fe7bb37f..901e21345 100644
+index 4fe7bb37f4..901e213452 100644
 --- a/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmLib.c
 +++ b/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmLib.c
 @@ -42,6 +42,7 @@
@@ -426,7 +425,7 @@ index 4fe7bb37f..901e21345 100644
    return EFI_SUCCESS;
  }
 diff --git a/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmLib.inf b/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmLib.inf
-index e3131facd..b39342d21 100644
+index e3131facdb..b39342d219 100644
 --- a/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmLib.inf
 +++ b/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmLib.inf
 @@ -25,6 +25,8 @@
@@ -447,7 +446,7 @@ index e3131facd..b39342d21 100644
 +  gFirmwareUpdateStatusProtocolGuid    ## PRODUCES
 diff --git a/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmStatus.c b/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmStatus.c
 new file mode 100644
-index 000000000..515c976b5
+index 0000000000..515c976b54
 --- /dev/null
 +++ b/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmStatus.c
 @@ -0,0 +1,161 @@
@@ -614,7 +613,7 @@ index 000000000..515c976b5
 +}
 diff --git a/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmStatus.h b/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmStatus.h
 new file mode 100644
-index 000000000..4bd9a8c02
+index 0000000000..4bd9a8c02e
 --- /dev/null
 +++ b/UefiPayloadPkg/Library/FmpDeviceSmmLib/FmpDeviceSmmStatus.h
 @@ -0,0 +1,87 @@
@@ -706,7 +705,7 @@ index 000000000..4bd9a8c02
 +
 +#endif
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
-index d350c1aaf..671d3204f 100644
+index d350c1aafb..671d3204f2 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
 @@ -56,6 +56,7 @@
@@ -718,7 +717,7 @@ index d350c1aaf..671d3204f 100644
  [Guids]
    gEfiEndOfDxeEventGroupGuid
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c
-index e7911b824..21fb4f357 100644
+index e7911b8244..21fb4f3575 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c
 @@ -22,6 +22,7 @@
@@ -889,7 +888,7 @@ index e7911b824..21fb4f357 100644
    }
 diff --git a/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenDraw.c b/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenDraw.c
 new file mode 100644
-index 000000000..dde438ed6
+index 0000000000..dde438ed67
 --- /dev/null
 +++ b/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenDraw.c
 @@ -0,0 +1,927 @@
@@ -1822,7 +1821,7 @@ index 000000000..dde438ed6
 +}
 diff --git a/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenDraw.h b/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenDraw.h
 new file mode 100644
-index 000000000..0d066e55b
+index 0000000000..0d066e55b0
 --- /dev/null
 +++ b/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenDraw.h
 @@ -0,0 +1,109 @@
@@ -1937,7 +1936,7 @@ index 000000000..0d066e55b
 +#endif
 diff --git a/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenFont.h b/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenFont.h
 new file mode 100644
-index 000000000..dc9495e84
+index 0000000000..dc9495e843
 --- /dev/null
 +++ b/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenFont.h
 @@ -0,0 +1,68 @@
@@ -2011,7 +2010,7 @@ index 000000000..dc9495e84
 +#endif
 diff --git a/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenLib.c b/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenLib.c
 new file mode 100644
-index 000000000..a807350b7
+index 0000000000..a807350b7b
 --- /dev/null
 +++ b/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenLib.c
 @@ -0,0 +1,676 @@
@@ -2693,7 +2692,7 @@ index 000000000..a807350b7
 +}
 diff --git a/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenLib.inf b/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenLib.inf
 new file mode 100644
-index 000000000..51ca5819f
+index 0000000000..51ca5819f2
 --- /dev/null
 +++ b/UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenLib.inf
 @@ -0,0 +1,46 @@
@@ -2744,21 +2743,21 @@ index 000000000..51ca5819f
 +  gEfiGraphicsOutputProtocolGuid      ## SOMETIMES_CONSUMES
 +  gFirmwareUpdateStatusProtocolGuid   ## SOMETIMES_CONSUMES
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dec b/UefiPayloadPkg/UefiPayloadPkg.dec
-index 88825c871..ed0b5f8f3 100644
+index af4ad7cde6..bbb0820ff2 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dec
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dec
-@@ -21,6 +21,8 @@
-   PayloadEntryHelperLib|Include/Library/PayloadEntryHelperLib.h
+@@ -22,6 +22,8 @@
    BootSplashLib|Include/Library/BootSplashLib.h
    CbfsLib|Include/Library/CbfsLib.h
+   CbfsAssetLib|Include/Library/CbfsAssetLib.h
 +  ## @libraryclass  The firmware update screen; also a DisplayUpdateProgressLib
 +  UpdateScreenLib|Include/Library/UpdateScreenLib.h
  
  [Guids]
    # SMMSTORE for coreboot and EDK-2
-@@ -98,6 +100,9 @@
-   # Gop Temp
-   #
+@@ -102,6 +104,9 @@
+ 
+ [Protocols]
    gPlatformGOPPolicyGuid                  = { 0xec2e931b, 0x3281, 0x48a5, { 0x81, 0x07, 0xdf, 0x8a, 0x8b, 0xed, 0x3c, 0x5d } }
 +  ## The state of the firmware update being written, for the update screen
 +  #  Include/Protocol/FirmwareUpdateStatus.h
@@ -2767,7 +2766,7 @@ index 88825c871..ed0b5f8f3 100644
  ################################################################################
  #
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index 625b2829b..33c5bf008 100644
+index f9bc3ec207..c29aa44e9d 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
 @@ -390,10 +390,9 @@

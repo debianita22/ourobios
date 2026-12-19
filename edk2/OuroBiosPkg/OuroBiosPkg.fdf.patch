@@ -40,7 +40,7 @@
  !endif
  
  ################################################################################
-@@ -144,6 +158,39 @@ APRIORI DXE {
+@@ -144,6 +158,24 @@ APRIORI DXE {
    INF  MdeModulePkg/Universal/ReportStatusCodeRouter/RuntimeDxe/ReportStatusCodeRouterRuntimeDxe.inf
    INF  MdeModulePkg/Universal/StatusCodeHandler/RuntimeDxe/StatusCodeHandlerRuntimeDxe.inf
    INF  UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf
@@ -49,38 +49,23 @@
 +  INF  CryptoPkg/Driver/CryptoDxe.inf
 +  !endif
 +!endif
-+!if $(CAPSULE_SUPPORT) == TRUE
++  !if $(USE_PLATFORM_GOP) == TRUE
++  !if "X64" in $(ARCH)
++  INF OuroBiosPkg/PlatformGopPolicy/PlatformGopPolicy.inf
++  !endif
++  !endif
++  INF UefiPayloadPkg/GraphicsOutputDxe/GraphicsOutputDxe.inf
 +
-+    # This is a verbatim copy from below, make sure to keep it in sync
-+    !if $(USE_PLATFORM_GOP) == TRUE
-+        !if "X64" in $(ARCH)
-+        INF OuroBiosPkg/PlatformGopPolicy/PlatformGopPolicy.inf
-+        !endif
-+        FILE DRIVER = FF0C8745-3270-4439-B74F-3E45F8C77064 {
-+          SECTION DXE_DEPEX_EXP = {gPlatformGOPPolicyGuid}
-+          SECTION PE32 = UefiPayloadPkg/IntelGopDriver.efi
-+          SECTION UI = "IntelGopDriver"
-+        }
-+
-+        FILE FREEFORM = 878AC2CC-5343-46F2-B563-51F89DAF56BA {
-+          SECTION RAW = UefiPayloadPkg/vbt.bin
-+          SECTION UI = "IntelGopVbt"
-+        }
-+    !else
-+        INF UefiPayloadPkg/GraphicsOutputDxe/GraphicsOutputDxe.inf
-+    !endif
-+
-+
-+    !if $(BOOTSPLASH_IMAGE)
-+      INF  MdeModulePkg/Universal/Acpi/BootGraphicsResourceTableDxe/BootGraphicsResourceTableDxe.inf
-+      INF  MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
-+      INF  MdeModulePkg/Logo/LogoDxe.inf
-+    !endif
++  !if $(BOOTSPLASH_IMAGE)
++  INF  MdeModulePkg/Universal/Acpi/BootGraphicsResourceTableDxe/BootGraphicsResourceTableDxe.inf
++  INF  MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
++  INF  OuroBiosPkg/CbfsPayloadAssetsDxe/CbfsPayloadAssetsDxe.inf
++  INF  MdeModulePkg/Logo/LogoDxe.inf
 +  !endif
  }
  
  #
-@@ -227,6 +274,8 @@ INF MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
+@@ -227,6 +259,8 @@ INF MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
    INF UefiPayloadPkg/SmmStoreFvb/SmmStoreFvbRuntimeDxe.inf
    INF MdeModulePkg/Universal/FaultTolerantWriteDxe/FaultTolerantWriteDxe.inf
    INF MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
@@ -89,7 +74,7 @@
  !elseif $(VARIABLE_SUPPORT) == "SPI"
    INF UefiPayloadPkg/FvbRuntimeDxe/FvbSmm.inf
    INF MdeModulePkg/Universal/FaultTolerantWriteDxe/FaultTolerantWriteSmm.inf
-@@ -237,6 +286,58 @@ INF MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
+@@ -237,6 +271,58 @@ INF MdeModulePkg/Universal/ResetSystemRuntimeDxe/ResetSystemRuntimeDxe.inf
  !if $(UNIVERSAL_PAYLOAD) == FALSE
    !if $(SECURE_BOOT_ENABLE) == TRUE
      INF SecurityPkg/VariableAuthenticated/SecureBootConfigDxe/SecureBootConfigDxe.inf
@@ -148,7 +133,7 @@
    !endif
  !endif
  
-@@ -249,10 +350,25 @@ INF  MdeModulePkg/Universal/MemoryTest/NullMemoryTestDxe/NullMemoryTestDxe.inf
+@@ -249,10 +335,26 @@ INF  MdeModulePkg/Universal/MemoryTest/NullMemoryTestDxe/NullMemoryTestDxe.inf
  !endif
  INF MdeModulePkg/Universal/HiiDatabaseDxe/HiiDatabaseDxe.inf
  INF MdeModulePkg/Universal/SetupBrowserDxe/SetupBrowserDxe.inf
@@ -172,10 +157,11 @@
 +!endif
  INF UefiPayloadPkg/BlSupportDxe/BlSupportDxe.inf
 +INF OuroBiosPkg/EcAcpiBatteryStatusDxe/EcAcpiBatteryStatusDxe.inf
++INF OuroBiosPkg/CbfsPayloadAssetsDxe/CbfsPayloadAssetsDxe.inf
  
  INF MdeModulePkg/Universal/SmbiosDxe/SmbiosDxe.inf
  !if $(BOOTSPLASH_IMAGE)
-@@ -290,6 +406,12 @@ INF MdeModulePkg/Universal/Console/GraphicsConsoleDxe/GraphicsConsoleDxe.inf
+@@ -290,6 +392,12 @@ INF MdeModulePkg/Universal/Console/GraphicsConsoleDxe/GraphicsConsoleDxe.inf
  !if $(DISABLE_SERIAL_TERMINAL) == FALSE
  INF MdeModulePkg/Universal/Console/TerminalDxe/TerminalDxe.inf
  !endif
@@ -188,7 +174,7 @@
  INF UefiPayloadPkg/GraphicsOutputDxe/GraphicsOutputDxe.inf
  
  !if $(LOAD_OPTION_ROMS) == TRUE
-@@ -309,6 +431,11 @@ INF MdeModulePkg/Bus/Ata/AtaBusDxe/AtaBusDxe.inf
+@@ -309,6 +417,11 @@ INF MdeModulePkg/Bus/Ata/AtaBusDxe/AtaBusDxe.inf
  INF MdeModulePkg/Bus/Ata/AtaAtapiPassThru/AtaAtapiPassThru.inf
  INF MdeModulePkg/Bus/Scsi/ScsiBusDxe/ScsiBusDxe.inf
  INF MdeModulePkg/Bus/Scsi/ScsiDiskDxe/ScsiDiskDxe.inf
@@ -200,7 +186,7 @@
  !if $(NVME_ENABLE) == TRUE
  INF MdeModulePkg/Bus/Pci/NvmExpressDxe/NvmExpressDxe.inf
  !endif
-@@ -317,6 +444,25 @@ INF MdeModulePkg/Universal/Disk/RamDiskDxe/RamDiskDxe.inf
+@@ -317,6 +430,23 @@ INF MdeModulePkg/Universal/Disk/RamDiskDxe/RamDiskDxe.inf
  !endif
  INF FatPkg/EnhancedFatDxe/Fat.inf
  
@@ -208,17 +194,15 @@
 +# Filesystem drivers
 +#
 +!if $(ARCH) == IA32
-+INF  RuleOverride=BINARY USE = IA32 OuroBiosPkg/FSDrivers/ext4.inf
++INF  RuleOverride=BINARY USE = IA32 OuroBiosPkg/FSDrivers/ext2.inf
 +!if $(EXTRA_FS_DRIVERS) == TRUE
 +INF  RuleOverride=BINARY USE = IA32 OuroBiosPkg/FSDrivers/exfat.inf
-+INF  RuleOverride=BINARY USE = IA32 OuroBiosPkg/FSDrivers/ext2.inf
 +INF  RuleOverride=BINARY USE = IA32 OuroBiosPkg/FSDrivers/ntfs.inf
 +!endif
 +!else
-+INF  RuleOverride=BINARY USE = X64 OuroBiosPkg/FSDrivers/ext4.inf
++INF  RuleOverride=BINARY USE = X64 OuroBiosPkg/FSDrivers/ext2.inf
 +!if $(EXTRA_FS_DRIVERS) == TRUE
 +INF  RuleOverride=BINARY USE = X64 OuroBiosPkg/FSDrivers/exfat.inf
-+INF  RuleOverride=BINARY USE = X64 OuroBiosPkg/FSDrivers/ext2.inf
 +INF  RuleOverride=BINARY USE = X64 OuroBiosPkg/FSDrivers/ntfs.inf
 +!endif
 +!endif
@@ -226,7 +210,7 @@
  #
  # SD/eMMC Support
  #
-@@ -326,16 +472,32 @@ INF MdeModulePkg/Bus/Sd/EmmcDxe/EmmcDxe.inf
+@@ -326,16 +456,34 @@ INF MdeModulePkg/Bus/Sd/EmmcDxe/EmmcDxe.inf
  INF MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf
  !endif
  
@@ -234,8 +218,10 @@
 +# TPM support
 +#
 +!if $(TPM_ENABLE) == TRUE
++!if $(TPM1_ENABLE) == TRUE
 +INF  SecurityPkg/Tcg/TcgDxe/TcgDxe.inf
 +INF  SecurityPkg/Tcg/TcgConfigDxe/TcgConfigDxe.inf
++!endif
 +INF  SecurityPkg/Tcg/Tcg2Dxe/Tcg2Dxe.inf
 +INF  SecurityPkg/Tcg/Tcg2Config/Tcg2ConfigDxe.inf
 +!endif
@@ -259,7 +245,7 @@
  
  #
  # ACPI Support
-@@ -348,6 +510,7 @@ INF  MdeModulePkg/Universal/Acpi/BootGraphicsResourceTableDxe/BootGraphicsResour
+@@ -348,6 +496,7 @@ INF  MdeModulePkg/Universal/Acpi/BootGraphicsResourceTableDxe/BootGraphicsResour
  
  !if $(UNIVERSAL_PAYLOAD) == FALSE
  INF MdeModulePkg/Universal/BdsDxe/BdsDxe.inf
@@ -267,7 +253,7 @@
  INF RuleOverride = UI MdeModulePkg/Application/UiApp/UiApp.inf
  INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
  #
-@@ -355,6 +518,66 @@ INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
+@@ -355,7 +504,42 @@ INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
  #
  !if $(NETWORK_DRIVER_ENABLE) == TRUE
    !include NetworkPkg/Network.fdf.inc
@@ -283,6 +269,12 @@
 +!endif
 +!endif
 +
++
++#
++# UNDI NIC drivers are not embedded here. coreboot adds them to CBFS as
++# efi/<name>.efi; CbfsPayloadAssetsDxe loads and installs them at runtime.
++#
++
 +#
 +# iPXE: an application with its own network drivers and stack, a boot
 +# option of PlatformBootManagerLib (PcdiPXEFile)
@@ -291,7 +283,7 @@
 +  FILE FREEFORM = B68653C7-EEA1-4435-A199-A44F59E4476C {
 +    SECTION PE32 = UefiPayloadPkg/NetworkDrivers/ipxe.efi
 +  }
-+!endif
+ !endif
 +
 +#
 +# CSMWrap: a legacy BIOS as a boot option of PlatformBootManagerLib
@@ -301,40 +293,10 @@
 +  FILE FREEFORM = 930EB24A-08A7-4D84-A986-7E913F405270 {
 +    SECTION PE32 = UefiPayloadPkg/LegacyBoot/csmwrap.efi
 +  }
-+!endif
-+
-+#
-+# Network modules (only available on X64)
-+# Available at https://www.realtek.com and https://asix.com.tw
-+#
-+!if $(NETWORK_ENABLE)
-+!if $(ARCH) == IA32
-+  # FIXME
-+!else
-+!if $(NETWORK_RTEK_PCI)
-+  FILE DRIVER = D30D5496-6DF9-462D-9B97-0B93F659D1A0 {
-+    SECTION PE32 = UefiPayloadPkg/NetworkDrivers/RtkUndiDxe.efi
-+  }
-+!endif
-+!if $(NETWORK_RTEK_USB)
-+  FILE DRIVER = 95BA3BCA-F086-4FDA-BBAC-44F5AEE5176B {
-+    SECTION PE32 = UefiPayloadPkg/NetworkDrivers/RtkUsbUndiDxe.efi
-+  }
-+!endif
-+!if $(NETWORK_ASIX_USB3)
-+  FILE DRIVER = 27E5D3B6-7839-47C2-8618-5D2190729BC7 {
-+    SECTION PE32 = UefiPayloadPkg/NetworkDrivers/AX88179X_178A_772D_UEFI_v3.2.0_X64_signed.efi
-+  }
-+!endif
-+!if $(NETWORK_ASIX_USB2)
-+  FILE DRIVER = B15239D6-6A01-4808-A0F7-B7F20F073555 {
-+    SECTION PE32 = UefiPayloadPkg/NetworkDrivers/AX88772C_772B_772A_UEFI_V2.8.0_X64.efi
-+  }
-+!endif
- !endif
  !endif
  
-@@ -373,7 +596,11 @@ INF ShellPkg/Application/Shell/Shell.inf
+ #
+@@ -373,7 +557,11 @@ INF ShellPkg/Application/Shell/Shell.inf
  # Capsules
  #
  !if $(CAPSULE_SUPPORT) == TRUE
@@ -347,7 +309,7 @@
  !endif
  
  !if $(UNIVERSAL_PAYLOAD) == TRUE
-@@ -401,6 +628,58 @@ READ_LOCK_CAP      = TRUE
+@@ -401,6 +589,58 @@ READ_LOCK_CAP      = TRUE
  READ_LOCK_STATUS   = TRUE
  
  INF SecurityPkg/VariableAuthenticated/SecureBootConfigDxe/SecureBootConfigDxe.inf

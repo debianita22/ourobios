@@ -78,11 +78,11 @@
 #                  Esito in WORK/edk2-unit-test
 #   coreboot-unit-test le prove unitarie di coreboot che il progetto
 #                  aggiunge o cambia, sull'host (tests/ di coreboot, con
-#                  cmocka del sistema: libcmocka-dev): il lettore dello
-#                  store delle variabili (drivers/efi), le decisioni del
-#                  lock delle opzioni di SMMSTORE, con e senza
-#                  SMMSTORE_OPTION_LOCK_ALL, e il decoder dei profili XMP
-#                  (device/dram, patch 0275). Nell'albero di prepare
+#                  cmocka 2.0.5, del sistema o di 3rdparty/cmocka): il
+#                  lettore dello store delle variabili (drivers/efi), le
+#                  decisioni del lock delle opzioni di SMMSTORE, con e
+#                  senza SMMSTORE_OPTION_LOCK_ALL, e il decoder dei profili
+#                  XMP (device/dram, patch 0275). Nell'albero di prepare
 #   edk2-upstream  il passaggio a EDK II di TianoCore: il payload di
 #                  EDK2_UPSTREAM_TAG senza patch in una ROM per QEMU q35 (e
 #                  in una seconda con SECURE_BOOT_ENABLE), poi in una terza
@@ -167,8 +167,8 @@ O="$(cd "$(dirname "$0")/.." && pwd)"
 # coreboot: il commit pinnato e il suo git describe (l'albero di lavoro e' un
 # clone di quel commit solo, senza tag: la versione nelle ROM la diamo noi)
 COREBOOT_REPO="https://github.com/coreboot/coreboot.git"
-COREBOOT_COMMIT="524189e299509aaffa60395db64e61879228acf5"
-COREBOOT_DESCRIBE="26.09-607-g524189e299"
+COREBOOT_COMMIT="7d7fb16cb0514d7383e6e6125ca05911298ab5c9"
+COREBOOT_DESCRIBE="26.12-3-g7d7fb16cb051"
 
 # I submodule che servono a questa board, "nome percorso URL": gli URL di
 # .gitmodules sono review.coreboot.org, qui i mirror su GitHub. Gli altri non
@@ -180,6 +180,10 @@ SUBMODULES=(
 	"intel-microcode 3rdparty/intel-microcode https://github.com/coreboot/intel-microcode.git"
 	# FSP-M e FSP-S di Coffee Lake (CoffeeLakeFspBinPkg), per il M920x
 	"3rdparty/fsp 3rdparty/fsp https://github.com/coreboot/fsp.git"
+	# cmocka 2.0.5 per le prove unitarie di coreboot (coreboot-unit-test): da
+	# 26.12 tests/ lo vuole, e con un cmocka del sistema piu' vecchio (1.1.7 su
+	# Ubuntu 24.04) compila quello del submodule
+	"3rdparty/cmocka 3rdparty/cmocka https://github.com/coreboot/cmocka.git"
 )
 
 # EDK2 di MrChromebox (CONFIG_EDK2_REPO_MRCHROMEBOX) nella cartella dove lo
@@ -192,7 +196,7 @@ SUBMODULES=(
 # CONFIG_EDK2_TAG_OR_REV, il suo commit; quelli sul package
 # EDK2_PACKAGE_CONFIG (edk2_base)
 EDK2_REPO="https://github.com/mrchromebox/edk2"
-EDK2_MRCHROMEBOX_COMMIT="6c14abf865e093452edc775651df61775bf99c9f"
+EDK2_MRCHROMEBOX_COMMIT="d1c9e781c9457a6faa4959a1c1155aac67d202fb"
 # Le copie del progetto dei repository che MrChromebox riscrive (EDK2 e il
 # submodule LvglPkg): un fork con un tag pin-<12 cifre> per ogni commit che
 # una release ha pinnato. Un commit tolto dal suo ramo non arriva piu' con
@@ -216,8 +220,8 @@ EDK2_SUBMODULES=(CryptoPkg/Library/OpensslLib/openssl BaseTools/Source/C/BrotliC
 # e' il proprietario del repository). I submodule come sopra, senza LvglPkg e
 # con libfdt, che MdePkg/Library/BaseFdtLib compila per UefiPayloadPkg
 EDK2_UPSTREAM_REPO="https://github.com/tianocore/edk2"
-EDK2_UPSTREAM_TAG="edk2-stable202608"
-EDK2_UPSTREAM_COMMIT="2970e5699ba6267f3384ffab20f96647578aebc8"
+EDK2_UPSTREAM_TAG="edk2-stable202611"
+EDK2_UPSTREAM_COMMIT="556dcfb466e9f05affeaff881d738807f8156d3c"
 EDK2_UPSTREAM_SUBDIR="payloads/external/edk2/workspace/tianocore"
 EDK2_UPSTREAM_SUBMODULES=(CryptoPkg/Library/OpensslLib/openssl BaseTools/Source/C/BrotliCompress/brotli
 	MdePkg/Library/BaseFdtLib/libfdt)
@@ -231,16 +235,16 @@ EDK2_PACKAGES_SUBDIR="payloads/external/edk2/workspace/packages"
 # OuroBiosPkg, al commit del submodule dell'EDK2 di MrChromebox dei
 # defconfig (tools/edk2-import.py --check lo controlla), con patches/lvglpkg
 LVGLPKG_REPO="https://github.com/MrChromebox/LvglPkg.git"
-LVGLPKG_COMMIT="659b502401d9439443dc636acb10ca711afe8bc5"
-# LVGL, il submodule di LvglPkg, che lo tiene a v9.5.0: il progetto lo porta
-# alla v9.6, l'ultima della serie 9, sul suo ramo LVGL_BRANCH (il tag v9.6.0
-# e i fix arrivati dopo). patches/lvglpkg e' per questo commit (0019-0020),
+LVGLPKG_COMMIT="04364528788e1d36a1bb1b008564f6bef764f3fc"
+# LVGL, il submodule di LvglPkg, che lo tiene a v9.6.0: il progetto lo porta
+# in testa al ramo LVGL_BRANCH della v9.6, l'ultima della serie 9 (il tag
+# v9.6.1 e i fix arrivati dopo). patches/lvglpkg e' per questo commit (0019-0020, 0022),
 # in tutti e due gli EDK2 (lvgl_pin); tools/upstream.sh lvgl dice i commit
 # nuovi del ramo e le release dopo
 LVGL_REPO="https://github.com/lvgl/lvgl.git"
 LVGL_BRANCH="release/v9.6"
-LVGL_COMMIT="bb1ff0af416c6aaabe8368f918c93b1dffe8c069"
-LVGL_DESCRIBE="v9.6.0-23-gbb1ff0af416c"
+LVGL_COMMIT="a750e259ae0b118083f711d581cda240a0216365"
+LVGL_DESCRIBE="v9.6.1-2-ga750e259ae0b"
 # Le righe di un defconfig per il payload dal package: un repository
 # "custom", a cui il Makefile di coreboot passa le opzioni dei fork come a
 # quello di MrChromebox (patch 0217), il tag stabile e la piattaforma del
@@ -254,6 +258,17 @@ EDK2_PACKAGE_CONFIG=(
 	"CONFIG_EDK2_PACKAGES_PATH=\"${EDK2_PACKAGES_SUBDIR}\""
 	"CONFIG_EDK2_SECURE_BOOT_SUPPORT=y"
 )
+# Il timer delle due ROM di EDK2_UPSTREAM_TAG senza patch: quello del local
+# APIC di UefiPayloadPkg (TIMER_SUPPORT=LAPIC; il Makefile di coreboot passa
+# CONFIG_EDK2_USE_LAPIC_TIMER solo ai fork), che abbassa il TPL con
+# NestedInterruptTplLib, al clock del local APIC di QEMU (1 GHz, come in
+# OvmfPkg: sotto TCG CPUID non dice quello dell'hypervisor). L'HPET, il
+# timer delle board, non lo fa fino alla patch edk2/0069: sotto TCG i suoi
+# interrupt si annidano senza limite, e da edk2-stable202611 il payload DEBUG
+# si ferma all'ASSERT del DXE core (mInterruptEnableNestDepth < (3 + 16) in
+# Tpl.c, ef437b30ad), in un passo diverso ogni volta (docs/edk2-migration.md,
+# edk2-stable202611)
+EDK2_UPSTREAM_TIMER="-D TIMER_SUPPORT=LAPIC --pcd gEfiMdePkgTokenSpaceGuid.PcdFSBClock=1000000000"
 # I passi di qemu-smoke.py --upstream che EDK2_UPSTREAM_TAG non passa per una
 # lacuna nota (docs/edk2-migration.md, "Step (a)"), "passo:testo" con il
 # testo del suo messaggio: non fermano edk2-upstream; uno di loro che passa,
@@ -291,7 +306,7 @@ UI_FONT_OUT="UefiPayloadPkg/Library/UpdateScreenLib/UpdateScreenFont.c"
 # commit, non la data, e SeaBIOS non ci mette ora e host perche' l'albero
 # e' pulito.
 IPXE_REPO="https://github.com/ipxe/ipxe.git"
-IPXE_COMMIT="7c39c04a537ce29dccc6f2bae9749d1d371429c1"
+IPXE_COMMIT="21f9cda4d5fdaa3ccb211bdc1e19ecad391fd6af"
 IPXE_SUBDIR="payloads/external/iPXE/ipxe"
 CSMWRAP_REPO="https://github.com/CSMWrap/CSMWrap.git"
 CSMWRAP_COMMIT="008f141f419db566f6f4ee23bfe394f6a4e638d7"
@@ -862,7 +877,7 @@ clean_ipxe() {
 # Allora la FD della variante gia' costruita va in build-<variante>, e make
 # non la rifa' (-o: ne' iPXE, che ci sta dentro): EDK2 una volta per build.
 # Ogni altra differenza tra i .config ricostruisce tutto, da capo.
-PAYLOAD_FREE_RE='^(# )?CONFIG_(LOCALVERSION|PAYLOAD_FILE|DRIVERS_EFI_MAIN_FW_GUID|DCACHE_RAM_SIZE|DCACHE_BSP_STACK_SIZE|DCACHE_RAM_MRC_VAR_SIZE|HAVE_MRC|MRC_FILE|USE_NATIVE_RAMINIT|HASWELL_NRI_MEMORY_TEST|HASWELL_NRI_ROUND_TRIP|HASWELL_NRI_WRITE_VREF|HASWELL_NRI_MARGIN_CHECK|HASWELL_NRI_MARGIN_CHECK_RETRAIN|HASWELL_NRI_2D_TIMING|HASWELL_NRI_COMMAND_VREF|HASWELL_NRI_MEMORY_PROFILE|USE_BROADWELL_MRC|HASWELL_HIDE_PEG_FROM_MRC|HAVE_DEBUG_RAM_SETUP|DEBUG_RAM_SETUP)[= ]'
+PAYLOAD_FREE_RE='^(# )?CONFIG_(LOCALVERSION|PAYLOAD_FILE|DRIVERS_EFI_MAIN_FW_GUID|DCACHE_RAM_SIZE|DCACHE_BSP_STACK_SIZE|DCACHE_RAM_MRC_VAR_SIZE|HAVE_MRC|MRC_FILE|USE_NATIVE_RAMINIT|HASWELL_NRI_MEMORY_TEST|HASWELL_NRI_ROUND_TRIP|HASWELL_NRI_WRITE_VREF|HASWELL_NRI_MARGIN_CHECK|HASWELL_NRI_MARGIN_CHECK_RETRAIN|HASWELL_NRI_2D_TIMING|HASWELL_NRI_COMMAND_VREF|HASWELL_NRI_MEMORY_PROFILE|HASWELL_NRI_READ_VREF|HASWELL_NRI_OPT_PARAMS|HASWELL_NRI_TURNAROUND|USE_BROADWELL_MRC|HASWELL_HIDE_PEG_FROM_MRC|HAVE_DEBUG_RAM_SETUP|DEBUG_RAM_SETUP)[= ]'
 # Prima della build della variante $1 (dopo variant_config): il payload
 # della variante $2, se c'e' e vale anche per $1, con le opzioni di make in
 # MK_EXTRA; se no iPXE pulito, per ricompilare tutto
@@ -998,10 +1013,23 @@ prepare_edk2() {
 	fi
 }
 
+# BaseTools compilati da un altro commit dell'albero EDK2 $1 (era al commit
+# $2, ora e' a $3): i file ignorati di BaseTools, gli strumenti in C e le
+# loro dipendenze (.d), che nominano header che il commit nuovo puo' non
+# avere, e make si ferma ("No rule to make target": tornando da
+# edk2-stable202611 a edk2-stable202608, Acpi67.h). Via quando il commit
+# cambia; il Makefile del payload li ricompila
+edk2_basetools_clean() {
+	if [ -n "$2" ] && [ "$2" != "$3" ]; then
+		git -C "$1" clean -q -fdX -- BaseTools
+		echo "  BaseTools compilati a ${2:0:12} tolti (ora ${3:0:12})"
+	fi
+}
+
 # L'EDK2 di MrChromebox al commit $1 con patches/edk2 e LvglPkg con
 # patches/lvglpkg (sotto)
 prepare_edk2_mrchromebox() {
-	local rev="$1" p n lvgl others
+	local rev="$1" p n lvgl others old
 	# la sua cartella, anche quando EDK2_DIR e' l'albero di TianoCore del
 	# package (edk2-parity)
 	local EDK2_DIR="${TREE}/${EDK2_SUBDIR}"
@@ -1018,9 +1046,11 @@ prepare_edk2_mrchromebox() {
 		|| die "EDK2: ${rev:0:12} non c'e' ne' in ${EDK2_REPO} ne' in ${EDK2_MIRROR}"
 	# Di nuovo al commit pinnato: via le patch di un giro precedente, i file
 	# nuovi che avevano creato e il Logo.bmp che riscrive la build. Restano i
-	# file ignorati (BaseTools compilati).
+	# file ignorati (BaseTools compilati), se il commit e' quello di prima
+	old="$(git -C "${EDK2_DIR}" rev-parse -q --verify 'HEAD^{commit}' 2> /dev/null || true)"
 	git -C "${EDK2_DIR}" checkout -q --force --detach "${rev}" || die "EDK2: ${rev} non c'e' in ${EDK2_REPO}"
 	git -C "${EDK2_DIR}" clean -q -fd
+	edk2_basetools_clean "${EDK2_DIR}" "${old}" "${rev}"
 	# Solo i submodule della lista sono attivi: via i submodule.<nome>.active
 	# che un init di tutti (prima di rc19) aveva scritto uno per uno, perche'
 	# vincono sul pathspec di submodule.active
@@ -1199,7 +1229,7 @@ cmd_toolchain_key() {
 		&& find buildgcc Makefile sum patches -type f -print0 | LC_ALL=C sort -z \
 		| xargs -0 sha256sum | sha256sum | cut -c1-16)"
 	# shellcheck disable=SC1091
-	os="$(. /etc/os-release && echo "${ID}${VERSION_ID}")"
+	os="$(. /etc/os-release && echo "${ID}${VERSION_ID:-}")"
 	echo "crossgcc-i386-ada-${os}-${h}"
 }
 
@@ -1780,6 +1810,14 @@ efi_app() {
 		-Wl,-subsystem:efi_application -Wl,-entry:efi_main -o "$2" "$1"
 }
 
+# Lo stesso per un driver UEFI: il boot manager avvia da una voce Driver####
+# solo un'immagine con questo sottosistema
+efi_driver() {
+	clang --target=x86_64-unknown-windows -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding \
+		-fno-stack-protector -mno-red-zone -mgeneral-regs-only -nostdlib -fuse-ld=lld \
+		-Wl,-subsystem:efi_boot_service_driver -Wl,-entry:efi_main -o "$2" "$1"
+}
+
 # Il passo 10 della prova di fumo: tools/efi/secure-boot-test.c compilato
 # nella cartella $1 e firmato. Le chiavi nascono qui, a ogni giro: una CA di
 # prova, che l'applicazione mette in db, il suo certificato figlio che la
@@ -2030,6 +2068,7 @@ cmd_update_test() {
 	for rom in "${UPDATE_TEST_ROMS[@]}"; do caps+=("${ut}/${rom%% *}.cap"); done
 	local rc=0 last
 	python3 "${O}/tools/qemu-update.py" --out "${ut}/out" --lock-test "${ut}/slot-lock-test.efi" \
+		--lock-driver "${ut}/slot-lock-driver.efi" \
 		--keep-cache "${ut}/B-cache.cap" --refused-store "${ut}/B-smmstore.cap" --refused-slot "${ut}/B-slot.cap" \
 		"${caps[@]}" 2>&1 | tee "${ut}/qemu-update.log" || rc=$?
 	if [ "${rc}" != 0 ]; then
@@ -2156,6 +2195,10 @@ update_test_build() {
 	say "update-test: l'applicazione UEFI che prova il blocco dell'altro slot"
 	efi_app "${O}/tools/efi/slot-lock-test.c" "${ut}/slot-lock-test.efi" \
 		|| die "update-test: tools/efi/slot-lock-test.c non compila"
+	# la voce Driver0000 della prova: codice non del firmware prima di ogni
+	# voce di boot (edk2/0068)
+	efi_driver "${O}/tools/efi/slot-lock-driver.c" "${ut}/slot-lock-driver.efi" \
+		|| die "update-test: tools/efi/slot-lock-driver.c non compila"
 
 	say "update-test: capsule A, B, C e D, firmate con la chiave di prova"
 	(umask 077; cat "${ut}/key.pem" "${ut}/cert.pem" > "${ut}/signer.pem") || die "update-test: signer.pem"
@@ -2252,7 +2295,7 @@ cmd_edk2_unit_test() {
 # L'EDK2 di TianoCore al commit di EDK2_UPSTREAM_TAG, con i suoi soli
 # submodule della lista e nessuna patch (la prima fase: com'e')
 prepare_edk2_upstream() {
-	local d="${TREE}/${EDK2_UPSTREAM_SUBDIR}" p got
+	local d="${TREE}/${EDK2_UPSTREAM_SUBDIR}" p got old
 	say "EDK2 di TianoCore ${EDK2_UPSTREAM_TAG} (${EDK2_UPSTREAM_COMMIT:0:12})"
 	if [ ! -d "${d}/.git" ]; then
 		rm -rf "${d}"
@@ -2265,8 +2308,10 @@ prepare_edk2_upstream() {
 	got="$(git -C "${d}" rev-parse "${EDK2_UPSTREAM_TAG}^{commit}")"
 	[ "${got}" = "${EDK2_UPSTREAM_COMMIT}" ] \
 		|| die "EDK2 di TianoCore: ${EDK2_UPSTREAM_TAG} e' ${got:0:12}, non ${EDK2_UPSTREAM_COMMIT:0:12} (EDK2_UPSTREAM_COMMIT)"
+	old="$(git -C "${d}" rev-parse -q --verify 'HEAD^{commit}' 2> /dev/null || true)"
 	git -C "${d}" checkout -q --force --detach "${EDK2_UPSTREAM_COMMIT}"
 	git -C "${d}" clean -q -fd
+	edk2_basetools_clean "${d}" "${old}" "${EDK2_UPSTREAM_COMMIT}"
 	git -C "${d}" config --unset-all submodule.active 2>/dev/null || true
 	for p in $(git -C "${d}" config --name-only --get-regexp '^submodule\..*\.active$' 2>/dev/null); do
 		git -C "${d}" config --unset-all "${p}"
@@ -2432,7 +2477,8 @@ cmd_edk2_upstream() {
 	q="q35-tianocore"
 	b="${TREE}/build-${q}"
 	say "edk2-upstream: coreboot per QEMU q35 con il payload di ${EDK2_UPSTREAM_TAG}"
-	edk2_upstream_rom "${q}" || die "edk2-upstream: build per q35 fallita (build-${q}/make.log nell'albero)"
+	edk2_upstream_rom "${q}" "CONFIG_EDK2_CUSTOM_BUILD_PARAMS=\"${EDK2_UPSTREAM_TIMER}\"" \
+		|| die "edk2-upstream: build per q35 fallita (build-${q}/make.log nell'albero)"
 	# la stessa ROM con Secure Boot (AuthVariableLib, SecureBootConfigDxe):
 	# il Kconfig di coreboot non da' EDK2_SECURE_BOOT_SUPPORT con
 	# EDK2_REPO_OFFICIAL, il .dsc di UefiPayloadPkg ha SECURE_BOOT_ENABLE.
@@ -2443,7 +2489,7 @@ cmd_edk2_upstream() {
 	sb="${TREE}/build-${q}-sb"
 	say "edk2-upstream: la stessa con SECURE_BOOT_ENABLE"
 	if ! edk2_upstream_rom "${q}-sb" \
-		"CONFIG_EDK2_CUSTOM_BUILD_PARAMS=\"-D SECURE_BOOT_ENABLE=TRUE -D FD_SIZE=0x00C00000 -D NUM_BLOCKS=0xC00\""; then
+		"CONFIG_EDK2_CUSTOM_BUILD_PARAMS=\"-D SECURE_BOOT_ENABLE=TRUE -D FD_SIZE=0x00C00000 -D NUM_BLOCKS=0xC00 ${EDK2_UPSTREAM_TIMER}\""; then
 		bad+=("la build con SECURE_BOOT_ENABLE (build-${q}-sb/make.log nell'albero)")
 		sb=""
 	fi

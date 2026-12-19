@@ -23,7 +23,7 @@ Change-Id: I876f41a8356594a39fb7135da15023c80dbede13
  2 files changed, 17 insertions(+), 1 deletion(-)
 
 diff --git a/src/acpi/Kconfig b/src/acpi/Kconfig
-index ef1dde89fcb..884f128d2d7 100644
+index ef1dde89fcb..febfd3d941f 100644
 --- a/src/acpi/Kconfig
 +++ b/src/acpi/Kconfig
 @@ -100,6 +100,20 @@ config ACPI_LPIT
@@ -48,10 +48,10 @@ index ef1dde89fcb..884f128d2d7 100644
  	depends on HAVE_ACPI_TABLES && HAVE_SMI_HANDLER
  
 diff --git a/src/acpi/acpi.c b/src/acpi/acpi.c
-index 6dd578a063a..d10a1963c9f 100644
+index c3b364faaf9..f3eb1f22cdd 100644
 --- a/src/acpi/acpi.c
 +++ b/src/acpi/acpi.c
-@@ -1751,7 +1751,9 @@ static unsigned long write_acpi_tables(const unsigned long start)
+@@ -1750,7 +1750,9 @@ static unsigned long write_acpi_tables(const unsigned long start)
  		return start;
  	}
  

@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matt DeVillier <matt.devillier@gmail.com>
+Date: Sun, 16 Nov 2025 16:00:48 -0600
+Subject: [PATCH] UefiPayloadPkg: Add iPXE network boot option support
+
+[ouroBIOS: commit ffe9adb2f705 of MrChromebox's edk2, without the files
+that TianoCore's tree does not have (tools/edk2-import.py): 3 in
+edk2/OuroBiosPkg (2 in a directory of TianoCore's that the package
+carries whole)]
+
+Refactor BdsGetShellFvDevicePath to accept a FileGuid, then register
+iPXE as a boot option when the binary is present (loaded from CBFS).
+Adds PcdiPXEFile and PcdiPXEOptionName PCDs and a NETWORK_IPXE flag to
+enable the UEFI network stack for iPXE.
+
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+diff --git a/UefiPayloadPkg/UefiPayloadPkg.dec b/UefiPayloadPkg/UefiPayloadPkg.dec
+index 5a2ebae84458f932b1083e22ef45105964d25fa5..79dc2205acd0c18353354057f74c8fa5966e1d34 100644
+--- a/UefiPayloadPkg/UefiPayloadPkg.dec
++++ b/UefiPayloadPkg/UefiPayloadPkg.dec
+@@ -77,6 +77,10 @@ gUefiPayloadPkgTokenSpaceGuid.PcdPayloadFdMemSize|0|UINT32|0x10000002
+ ## Save bootloader parameter
+ gUefiPayloadPkgTokenSpaceGuid.PcdBootloaderParameter|0|UINT64|0x10000004
+ 
++## FFS filename to find the ipxe application.
++gUefiPayloadPkgTokenSpaceGuid.PcdiPXEFile|{ 0xC7, 0x53, 0x86, 0xB6, 0xA1, 0xEE, 0x35, 0x44, 0xA1, 0x99, 0xA4, 0x4F, 0x59, 0xE4, 0x47, 0x6C }|VOID*|0x10000032
++gUefiPayloadPkgTokenSpaceGuid.PcdiPXEOptionName|L"iPXE Network Boot"|VOID*|0x10000033
++
+ ## Used to help reduce fragmentation in the EFI memory map
+ gUefiPayloadPkgTokenSpaceGuid.PcdMemoryTypeEfiACPIReclaimMemory|0x19|UINT32|0x10000012
+ gUefiPayloadPkgTokenSpaceGuid.PcdMemoryTypeEfiACPIMemoryNVS|0x04|UINT32|0x10000013

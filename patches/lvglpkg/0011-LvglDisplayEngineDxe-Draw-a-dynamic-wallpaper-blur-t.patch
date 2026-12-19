@@ -26,21 +26,20 @@ ouroBIOS, at 1920x1080 and 2880x1620); the setup of the W541.
 
 Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  Include/LvglTheme.h                           |  75 ++++--
- Library/LvglLib/lv_conf.h                     |   2 +-
+ Library/LvglLib/lv_conf.h                     |   4 +-
  LvglDisplayEngineDxe/LvglAptioChrome.c        |  31 ++-
  LvglDisplayEngineDxe/LvglDesktop.c            | 244 ++++++++++++++++++
  LvglDisplayEngineDxe/LvglDesktop.h            |  49 ++++
  LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf |   2 +
  LvglDisplayEngineDxe/LvglFormRenderer.c       |   7 +
- 7 files changed, 376 insertions(+), 34 deletions(-)
+ 7 files changed, 377 insertions(+), 35 deletions(-)
  create mode 100644 LvglDisplayEngineDxe/LvglDesktop.c
  create mode 100644 LvglDisplayEngineDxe/LvglDesktop.h
 
 diff --git a/Include/LvglTheme.h b/Include/LvglTheme.h
-index fcf4eec..d13bfc6 100644
+index fcf4eec30b..d13bfc67b7 100644
 --- a/Include/LvglTheme.h
 +++ b/Include/LvglTheme.h
 @@ -106,17 +106,27 @@
@@ -187,20 +186,22 @@ index fcf4eec..d13bfc6 100644
  #define THEME_PAD_TILE_FOCUS_GAP      LvglThemePx(3)
  #define THEME_COLOR_TILE_FOCUS        0x4DA3FF
 diff --git a/Library/LvglLib/lv_conf.h b/Library/LvglLib/lv_conf.h
-index 9cc9791..bca6df4 100644
+index 90c92deeae..9d05f0a9a0 100644
 --- a/Library/LvglLib/lv_conf.h
 +++ b/Library/LvglLib/lv_conf.h
-@@ -225,7 +225,7 @@
-     #endif
+@@ -254,8 +254,8 @@
+ /** AL88 */
+ #define LV_DRAW_SW_SUPPORT_AL88 0
  
-     /** Enable drawing complex gradients in software: linear at an angle, radial or conical */
--    #define LV_USE_DRAW_SW_COMPLEX_GRADIENTS    0
+-/** A8 */
+-#define LV_DRAW_SW_SUPPORT_A8 0
++    /** Enable drawing complex gradients in software: linear at an angle, radial or conical */
 +    #define LV_USE_DRAW_SW_COMPLEX_GRADIENTS    1
  
- #endif
- 
+ /** I1 */
+ #define LV_DRAW_SW_SUPPORT_I1 0
 diff --git a/LvglDisplayEngineDxe/LvglAptioChrome.c b/LvglDisplayEngineDxe/LvglAptioChrome.c
-index 5aa9499..557739b 100644
+index 5aa94997bb..557739b94f 100644
 --- a/LvglDisplayEngineDxe/LvglAptioChrome.c
 +++ b/LvglDisplayEngineDxe/LvglAptioChrome.c
 @@ -8,6 +8,7 @@
@@ -321,7 +322,7 @@ index 5aa9499..557739b 100644
    mHelpTitle    = NULL;
 diff --git a/LvglDisplayEngineDxe/LvglDesktop.c b/LvglDisplayEngineDxe/LvglDesktop.c
 new file mode 100644
-index 0000000..1ca8c9a
+index 0000000000..1ca8c9adca
 --- /dev/null
 +++ b/LvglDisplayEngineDxe/LvglDesktop.c
 @@ -0,0 +1,244 @@
@@ -571,7 +572,7 @@ index 0000000..1ca8c9a
 +}
 diff --git a/LvglDisplayEngineDxe/LvglDesktop.h b/LvglDisplayEngineDxe/LvglDesktop.h
 new file mode 100644
-index 0000000..9f42775
+index 0000000000..9f42775ea5
 --- /dev/null
 +++ b/LvglDisplayEngineDxe/LvglDesktop.h
 @@ -0,0 +1,49 @@
@@ -625,7 +626,7 @@ index 0000000..9f42775
 +
 +#endif // LVGL_DESKTOP_H_
 diff --git a/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf b/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
-index eb8d738..cc18dc8 100644
+index eb8d7386da..cc18dc84e9 100644
 --- a/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
 +++ b/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
 @@ -25,6 +25,8 @@
@@ -638,7 +639,7 @@ index eb8d738..cc18dc8 100644
  [Packages]
    MdePkg/MdePkg.dec
 diff --git a/LvglDisplayEngineDxe/LvglFormRenderer.c b/LvglDisplayEngineDxe/LvglFormRenderer.c
-index 0f89438..18e0671 100644
+index df69366880..9110406acc 100644
 --- a/LvglDisplayEngineDxe/LvglFormRenderer.c
 +++ b/LvglDisplayEngineDxe/LvglFormRenderer.c
 @@ -729,6 +729,8 @@ CreateIconSquare (

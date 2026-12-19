@@ -48,20 +48,19 @@ recorded test.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
- .../PlatformBootManager.c                     |  45 +-
+ .../PlatformBootManager.c                     |  46 +-
  .../PlatformBootManager.h                     |  13 +
  .../PlatformBootManagerLib.inf                |   7 +
  .../PlatformBootManagerLib/PlatformCapsule.c  | 546 ++++++++++++++++++
- 4 files changed, 569 insertions(+), 42 deletions(-)
+ 4 files changed, 569 insertions(+), 43 deletions(-)
  create mode 100644 UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c
 
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-index bb78bb9f4..0b2997d17 100644
+index db041b71cd..fdf6b58493 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-@@ -373,7 +373,6 @@ PlatformBootManagerBeforeConsole (
+@@ -428,7 +428,6 @@ PlatformBootManagerBeforeConsole (
    VOID
    )
  {
@@ -69,7 +68,7 @@ index bb78bb9f4..0b2997d17 100644
    EFI_INPUT_KEY                 Enter;
    EFI_INPUT_KEY                 CustomKey;
    EFI_INPUT_KEY                 Down;
-@@ -413,21 +412,10 @@ PlatformBootManagerBeforeConsole (
+@@ -468,21 +467,10 @@ PlatformBootManagerBeforeConsole (
    EfiBootManagerAddKeyOptionVariable (NULL, (UINT16)BootOption.OptionNumber, 0, &Down, NULL);
  
    //
@@ -94,7 +93,15 @@ index bb78bb9f4..0b2997d17 100644
  
    //
    // Register a callback to show a message when the Boot Manager Menu hotkey is pressed.
-@@ -487,33 +475,6 @@ PlatformBootManagerAfterConsole (
+@@ -523,7 +511,6 @@ PlatformBootManagerAfterConsole (
+ {
+   EFI_GRAPHICS_OUTPUT_BLT_PIXEL  Black;
+   EFI_GRAPHICS_OUTPUT_BLT_PIXEL  White;
+-  EFI_STATUS                     Status;
+ 
+   Black.Blue = Black.Green = Black.Red = Black.Reserved = 0;
+   White.Blue = White.Green = White.Red = White.Reserved = 0xFF;
+@@ -542,33 +529,6 @@ PlatformBootManagerAfterConsole (
      EfiBootManagerRefreshAllBootOption ();
    }
  
@@ -129,7 +136,7 @@ index bb78bb9f4..0b2997d17 100644
    // Process TPM PPI request
    //
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.h b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.h
-index 13c70065b..9085f8977 100644
+index 13c70065bc..9085f89771 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.h
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.h
 @@ -150,3 +150,16 @@ PlatformBootManagerShowProgress (
@@ -150,7 +157,7 @@ index 13c70065b..9085f8977 100644
 +  VOID
 +  );
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
-index d1a15df44..8ce723505 100644
+index d1a15df444..8ce7235057 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManagerLib.inf
 @@ -26,6 +26,7 @@
@@ -197,7 +204,7 @@ index d1a15df44..8ce723505 100644
    gUefiPayloadPkgTokenSpaceGuid.PcdiPXEOptionName
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c
 new file mode 100644
-index 000000000..7f0ac10d4
+index 0000000000..7f0ac10d4e
 --- /dev/null
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c
 @@ -0,0 +1,546 @@
@@ -747,6 +754,3 @@ index 000000000..7f0ac10d4
 +  SmmStoreLibDeinitialize ();
 +  return Console;
 +}
--- 
-2.43.0
-

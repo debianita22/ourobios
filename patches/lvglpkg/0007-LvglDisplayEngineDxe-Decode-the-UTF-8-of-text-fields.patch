@@ -21,13 +21,12 @@ that opens the setup after a reboot.
 
 Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  LvglDisplayEngineDxe/LvglFormRenderer.c | 78 ++++++++++++++++++-------
  1 file changed, 56 insertions(+), 22 deletions(-)
 
 diff --git a/LvglDisplayEngineDxe/LvglFormRenderer.c b/LvglDisplayEngineDxe/LvglFormRenderer.c
-index 3cff9a8..03adce6 100644
+index 9cd76334e4..3b3202ca0e 100644
 --- a/LvglDisplayEngineDxe/LvglFormRenderer.c
 +++ b/LvglDisplayEngineDxe/LvglFormRenderer.c
 @@ -332,6 +332,43 @@ Ucs2ToUtf8 (

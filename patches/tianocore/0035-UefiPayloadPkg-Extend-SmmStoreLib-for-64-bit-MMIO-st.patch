@@ -1,0 +1,200 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Patrick Rudolph <patrick.rudolph@9elements.com>
+Date: Wed, 7 May 2025 17:30:33 +0200
+Subject: [PATCH] UefiPayloadPkg: Extend SmmStoreLib for 64-bit MMIO store
+
+[ouroBIOS: commit 61c6643c0163 of MrChromebox's edk2, as it is]
+
+Prefer mmap_addr_ext when the CBFS record is large enough, publish 64-bit
+flash NV PCDs, and keep GCD runtime mapping correct for both fresh and
+existing MMIO descriptors. NonExistent GCD ranges still go through
+AddMemorySpace; only a real MMIO descriptor uses SetMemorySpaceCapabilities.
+
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ UefiPayloadPkg/Include/Coreboot.h             |  2 +
+ .../Library/CbParseLib/CbParseLib.c           | 11 +++-
+ UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c | 59 +++++++++++++++----
+ .../SmmStoreFvb/SmmStoreFvbRuntime.c          | 22 ++++---
+ 4 files changed, 71 insertions(+), 23 deletions(-)
+
+diff --git a/UefiPayloadPkg/Include/Coreboot.h b/UefiPayloadPkg/Include/Coreboot.h
+index ebeac454729bd237ee06308d9484148e365227a4..f4f6465305c626c6d707e54683ef6a7028746f55 100644
+--- a/UefiPayloadPkg/Include/Coreboot.h
++++ b/UefiPayloadPkg/Include/Coreboot.h
+@@ -261,6 +261,8 @@ struct cb_smmstorev2 {
+   UINT8     apm_cmd;         /* The command byte to write to the APM I/O port to
+                                 communicate with the store */
+   UINT8     unused[3];       /* Set to zero */
++  UINT64    mmap_addr_ext;   /* 64-bit MMIO address of the store for read only access.
++                              * Only available when size field >= 40. */
+ } __attribute__ ((packed));
+ 
+ /*
+diff --git a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
+index f3c6306aa819fee306554347033c5e2ad0dcf0f4..c6af804650773da573fb27ba4baac064d5348d5c 100644
+--- a/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
++++ b/UefiPayloadPkg/Library/CbParseLib/CbParseLib.c
+@@ -780,13 +780,20 @@ ParseSmmStoreInfo (
+   DEBUG ((DEBUG_INFO, "number of blocks: 0x%x\n", CbSSRec->num_blocks));
+   DEBUG ((DEBUG_INFO, "communication buffer: 0x%x\n", CbSSRec->com_buffer));
+   DEBUG ((DEBUG_INFO, "communication buffer size: 0x%x\n", CbSSRec->com_buffer_size));
+-  DEBUG ((DEBUG_INFO, "MMIO address of store: 0x%x\n", CbSSRec->mmap_addr));
+ 
+   SmmStoreInfo->ComBuffer     = CbSSRec->com_buffer;
+   SmmStoreInfo->ComBufferSize = CbSSRec->com_buffer_size;
+   SmmStoreInfo->BlockSize     = CbSSRec->block_size;
+   SmmStoreInfo->NumBlocks     = CbSSRec->num_blocks;
+-  SmmStoreInfo->MmioAddress   = CbSSRec->mmap_addr;
++
++  if (CbSSRec->size >= 40 && CbSSRec->mmap_addr_ext) {
++    SmmStoreInfo->MmioAddress   = CbSSRec->mmap_addr_ext;
++  } else {
++    SmmStoreInfo->MmioAddress   = CbSSRec->mmap_addr;
++  }
++
++  DEBUG ((DEBUG_INFO, "MMIO address of store: 0x%llx\n", SmmStoreInfo->MmioAddress));
++
+   SmmStoreInfo->ApmCmd        = CbSSRec->apm_cmd;
+ 
+   return RETURN_SUCCESS;
+diff --git a/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c b/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c
+index f232b12e8a3c2eba3cd7370aabf77888485b9b35..823151bba44aa7b28f511c60a98e5968d32dea67 100644
+--- a/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c
++++ b/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c
+@@ -522,18 +522,20 @@ SmmStoreLibInitialize (
+   ASSERT_EFI_ERROR (Status);
+ 
+   //
+-  // Mark the memory mapped store as MMIO memory
++  // Mark the memory mapped store as MMIO memory.
++  // GetMemorySpaceDescriptor succeeds for NonExistent ranges, so treat any
++  // non-MMIO type like a missing mapping and AddMemorySpace.
+   //
+   Status = gDS->GetMemorySpaceDescriptor (mSmmStoreInfo->MmioAddress, &GcdDescriptor);
+   if (EFI_ERROR (Status) || (GcdDescriptor.GcdMemoryType != EfiGcdMemoryTypeMemoryMappedIo)) {
+     DEBUG ((
+       DEBUG_INFO,
+-      "%a: No memory space descriptor for com buffer found\n",
++      "%a: No MMIO descriptor for SmmStore found\n",
+       __func__
+       ));
+ 
+     //
+-    // Add a new entry if not covered by existing mapping
++    // Add a new entry if not covered by an existing MMIO mapping
+     //
+     Status = gDS->AddMemorySpace (
+                     EfiGcdMemoryTypeMemoryMappedIo,
+@@ -542,17 +544,48 @@ SmmStoreLibInitialize (
+                     EFI_MEMORY_UC | EFI_MEMORY_RUNTIME
+                     );
+     ASSERT_EFI_ERROR (Status);
+-  }
++    if (EFI_ERROR (Status)) {
++      return Status;
++    }
+ 
+-  //
+-  // Mark as runtime service
+-  //
+-  Status = gDS->SetMemorySpaceAttributes (
+-                  mSmmStoreInfo->MmioAddress,
+-                  mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
+-                  EFI_MEMORY_RUNTIME
+-                  );
+-  ASSERT_EFI_ERROR (Status);
++    //
++    // Mark as runtime service
++    //
++    Status = gDS->SetMemorySpaceAttributes (
++                    mSmmStoreInfo->MmioAddress,
++                    mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
++                    EFI_MEMORY_RUNTIME
++                    );
++    ASSERT_EFI_ERROR (Status);
++    if (EFI_ERROR (Status)) {
++      return Status;
++    }
++  } else {
++    Status = gDS->SetMemorySpaceCapabilities (
++                    mSmmStoreInfo->MmioAddress,
++                    mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
++                    GcdDescriptor.Capabilities | EFI_MEMORY_RUNTIME
++                    );
++    ASSERT_EFI_ERROR (Status);
++    if (EFI_ERROR (Status)) {
++      DEBUG ((DEBUG_INFO, "%a: SetMemorySpaceCapabilities failed\n", __func__));
++      return Status;
++    }
++
++    //
++    // Mark as runtime service
++    //
++    Status = gDS->SetMemorySpaceAttributes (
++                    mSmmStoreInfo->MmioAddress,
++                    mSmmStoreInfo->NumBlocks * mSmmStoreInfo->BlockSize,
++                    GcdDescriptor.Attributes | EFI_MEMORY_RUNTIME
++                    );
++    ASSERT_EFI_ERROR (Status);
++    if (EFI_ERROR (Status)) {
++      DEBUG ((DEBUG_INFO, "%a: SetMemorySpaceAttributes failed\n", __func__));
++      return Status;
++    }
++  }
+ 
+   return EFI_SUCCESS;
+ }
+diff --git a/UefiPayloadPkg/SmmStoreFvb/SmmStoreFvbRuntime.c b/UefiPayloadPkg/SmmStoreFvb/SmmStoreFvbRuntime.c
+index d5406f0442b92c30cc7ec19c8ec793504fb4db18..53d2557b57e3e8fd17f9a7e1a542eade4f66a8b2 100644
+--- a/UefiPayloadPkg/SmmStoreFvb/SmmStoreFvbRuntime.c
++++ b/UefiPayloadPkg/SmmStoreFvb/SmmStoreFvbRuntime.c
+@@ -174,7 +174,7 @@ SmmStoreInitialize (
+   EFI_PHYSICAL_ADDRESS  MmioAddress;
+   UINTN                 BlockSize;
+   UINTN                 BlockCount;
+-  UINT32                NvStorageBase;
++  UINT64                NvStorageBase;
+   UINT32                NvStorageSize;
+   UINT32                NvVariableSize;
+   UINT32                FtwWorkingSize;
+@@ -225,26 +225,32 @@ SmmStoreInitialize (
+   FtwSpareSize   = (BlockCount / 2) * BlockSize;
+   FtwWorkingSize = 1 * BlockSize;
+   NvVariableSize = NvStorageSize - FtwSpareSize - FtwWorkingSize;
+-  DEBUG ((DEBUG_INFO, "NvStorageBase:0x%x, NvStorageSize:0x%x\n", NvStorageBase, NvStorageSize));
++  DEBUG ((DEBUG_INFO, "NvStorageBase:0x%llx, NvStorageSize:0x%x\n", NvStorageBase, NvStorageSize));
+ 
+   Status = PcdSet32S (PcdFlashNvStorageVariableSize, NvVariableSize);
+   ASSERT_EFI_ERROR (Status);
+-  Status = PcdSet32S (PcdFlashNvStorageVariableBase, NvStorageBase);
+-  ASSERT_EFI_ERROR (Status);
++  if (NvStorageBase < 0x100000000ULL) {
++    Status = PcdSet32S (PcdFlashNvStorageVariableBase, NvStorageBase);
++    ASSERT_EFI_ERROR (Status);
++  }
+   Status = PcdSet64S (PcdFlashNvStorageVariableBase64, NvStorageBase);
+   ASSERT_EFI_ERROR (Status);
+ 
+   Status = PcdSet32S (PcdFlashNvStorageFtwWorkingSize, FtwWorkingSize);
+   ASSERT_EFI_ERROR (Status);
+-  Status = PcdSet32S (PcdFlashNvStorageFtwWorkingBase, NvStorageBase + NvVariableSize);
+-  ASSERT_EFI_ERROR (Status);
++  if ((NvStorageBase + NvVariableSize) < 0x100000000ULL) {
++    Status = PcdSet32S (PcdFlashNvStorageFtwWorkingBase, NvStorageBase + NvVariableSize);
++    ASSERT_EFI_ERROR (Status);
++  }
+   Status = PcdSet64S (PcdFlashNvStorageFtwWorkingBase64, NvStorageBase + NvVariableSize);
+   ASSERT_EFI_ERROR (Status);
+ 
+   Status = PcdSet32S (PcdFlashNvStorageFtwSpareSize, FtwSpareSize);
+   ASSERT_EFI_ERROR (Status);
+-  Status = PcdSet32S (PcdFlashNvStorageFtwSpareBase, NvStorageBase + NvVariableSize + FtwWorkingSize);
+-  ASSERT_EFI_ERROR (Status);
++  if ((NvStorageBase + NvVariableSize + FtwWorkingSize) < 0x100000000ULL) {
++    Status = PcdSet32S (PcdFlashNvStorageFtwSpareBase, NvStorageBase + NvVariableSize + FtwWorkingSize);
++    ASSERT_EFI_ERROR (Status);
++  }
+   Status = PcdSet64S (PcdFlashNvStorageFtwSpareBase64, NvStorageBase + NvVariableSize + FtwWorkingSize);
+   ASSERT_EFI_ERROR (Status);
+ 

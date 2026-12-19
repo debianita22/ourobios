@@ -43,19 +43,18 @@ release since.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  Include/Library/LvglThemeLib.h                |   38 +
  Include/LvglTheme.h                           |  292 ++-
  Library/LvglThemeLib/LvglThemeLib.c           |   69 +
- LvglDisplayEngineDxe/LvglAptioChrome.c        | 1236 ++++++---
+ LvglDisplayEngineDxe/LvglAptioChrome.c        | 1252 ++++++---
  LvglDisplayEngineDxe/LvglAptioChrome.h        |   67 +-
  LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf |    6 +
- LvglDisplayEngineDxe/LvglFormRenderer.c       | 2292 +++++++++++++++--
- 7 files changed, 3397 insertions(+), 603 deletions(-)
+ LvglDisplayEngineDxe/LvglFormRenderer.c       | 2294 +++++++++++++++--
+ 7 files changed, 3390 insertions(+), 628 deletions(-)
 
 diff --git a/Include/Library/LvglThemeLib.h b/Include/Library/LvglThemeLib.h
-index 03e0a38..cc47c9d 100644
+index 03e0a38cf1..cc47c9d75a 100644
 --- a/Include/Library/LvglThemeLib.h
 +++ b/Include/Library/LvglThemeLib.h
 @@ -45,6 +45,44 @@ LvglThemeFontPopup (
@@ -104,7 +103,7 @@ index 03e0a38..cc47c9d 100644
  EFIAPI
  LvglThemeApplyBodyFont (
 diff --git a/Include/LvglTheme.h b/Include/LvglTheme.h
-index 3120324..fcf4eec 100644
+index 3120324e17..fcf4eec30b 100644
 --- a/Include/LvglTheme.h
 +++ b/Include/LvglTheme.h
 @@ -3,7 +3,14 @@
@@ -486,7 +485,7 @@ index 3120324..fcf4eec 100644
  #define APTIO_FOOTER_NAV_HINTS    LV_SYMBOL_UP LV_SYMBOL_DOWN " Select   Enter Confirm   Esc Exit   F9 Defaults   F10 Save"
  #define APTIO_FOOTER_SYSINFO      "QEMU x86_64  |  OVMF"
 diff --git a/Library/LvglThemeLib/LvglThemeLib.c b/Library/LvglThemeLib/LvglThemeLib.c
-index 31a5f66..7d97476 100644
+index 31a5f6614b..7d97476646 100644
 --- a/Library/LvglThemeLib/LvglThemeLib.c
 +++ b/Library/LvglThemeLib/LvglThemeLib.c
 @@ -98,6 +98,75 @@ LvglThemeFontPopup (
@@ -566,7 +565,7 @@ index 31a5f66..7d97476 100644
  EFIAPI
  LvglThemeApplyBodyFont (
 diff --git a/LvglDisplayEngineDxe/LvglAptioChrome.c b/LvglDisplayEngineDxe/LvglAptioChrome.c
-index 16875dc..5aa9499 100644
+index 62a3eed1b5..5aa94997bb 100644
 --- a/LvglDisplayEngineDxe/LvglAptioChrome.c
 +++ b/LvglDisplayEngineDxe/LvglAptioChrome.c
 @@ -1,5 +1,7 @@
@@ -1088,7 +1087,7 @@ index 16875dc..5aa9499 100644
    lv_obj_set_style_pad_right (Bar, THEME_PAD_HEADER_X, 0);
 -  lv_obj_set_style_pad_top (Bar, 0, 0);
 -  lv_obj_set_style_pad_bottom (Bar, 0, 0);
--  lv_obj_clear_flag (Bar, LV_OBJ_FLAG_SCROLLABLE);
+-  lv_obj_set_scrollable (Bar, false);
 -
 -  // Left: brand title
 -  Title = lv_label_create (Bar);
@@ -1223,7 +1222,7 @@ index 16875dc..5aa9499 100644
 -  lv_obj_set_style_pad_right (Bar, THEME_PAD_SUBTITLE_X, 0);
 -  lv_obj_set_style_pad_top (Bar, 0, 0);
 -  lv_obj_set_style_pad_bottom (Bar, 0, 0);
--  lv_obj_clear_flag (Bar, LV_OBJ_FLAG_SCROLLABLE);
+-  lv_obj_set_scrollable (Bar, false);
 +  lv_obj_set_style_radius (Bar, Radius, 0);
 +  lv_obj_set_style_bg_color (Bar, lv_color_hex (THEME_COLOR_TITLEBAR_BG), 0);
 +  lv_obj_set_style_bg_opa (Bar, LV_OPA_COVER, 0);
@@ -1263,12 +1262,12 @@ index 16875dc..5aa9499 100644
 +  if (Edited) {
 +    lv_obj_center (ChromeDot (Close, LvglThemePx (4), THEME_COLOR_LIGHT_DOT));
 +  }
-+
-+  ChromeDot (Lights, THEME_TRAFFIC_LIGHT_SIZE, THEME_COLOR_LIGHT_MINIMIZE);
-+  ChromeDot (Lights, THEME_TRAFFIC_LIGHT_SIZE, THEME_COLOR_LIGHT_ZOOM);
  
 -  if (SubtitleShowsDeviceModel) {
 -    Utf8 = FindCenterBannerUtf8 (FormData);
++  ChromeDot (Lights, THEME_TRAFFIC_LIGHT_SIZE, THEME_COLOR_LIGHT_MINIMIZE);
++  ChromeDot (Lights, THEME_TRAFFIC_LIGHT_SIZE, THEME_COLOR_LIGHT_ZOOM);
++
 +  //
 +  // Back button: ESC, also usable with a pointer (the renderer binds it).
 +  //
@@ -1376,7 +1375,7 @@ index 16875dc..5aa9499 100644
 -  lv_obj_set_style_radius (Chip, THEME_RADIUS_CHIP, 0);
 -  lv_obj_set_style_bg_color (Chip, lv_color_hex (THEME_COLOR_BG_PANEL), 0);
 -  lv_obj_set_style_bg_opa (Chip, LV_OPA_COVER, 0);
--  lv_obj_clear_flag (Chip, LV_OBJ_FLAG_SCROLLABLE);
+-  lv_obj_set_scrollable (Chip, false);
 -
 -  KeyLbl = lv_label_create (Chip);
 -  lv_label_set_text (KeyLbl, KeyText);
@@ -1423,35 +1422,59 @@ index 16875dc..5aa9499 100644
  **/
  STATIC
  CONST CHAR8 *
-@@ -362,60 +873,84 @@ ScanCodeToChipKey (
+@@ -362,92 +873,84 @@ ScanCodeToChipKey (
  }
  
  /**
--  Build the footer: chip row of registered hotkeys plus standard nav chips.
+-  Return the text to show next to a hotkey chip.
+-
+-  Hotkey help strings follow the text-mode display engine's convention of
+-  naming the key themselves ("F10=Save", as registered by this driver and by
+-  other form-browser users). The chip already shows the key, so drop a
+-  leading "<key>=" that repeats it; any other string is shown as is.
 +  Append a short vertical separator to the dock.
  **/
  STATIC
- VOID
--BuildFooter (
+-CONST CHAR8 *
+-HotKeyChipDescription (
+-  IN CONST CHAR8  *KeyLabel,
+-  IN CONST CHAR8  *HelpString  OPTIONAL
++VOID
 +AddDockSeparator (
 +  IN lv_obj_t  *Dock
-+  )
-+{
+   )
+ {
+-  UINTN  KeyLen;
+-
+-  if (HelpString == NULL) {
+-    return "";
+-  }
 +  lv_obj_t  *Sep;
-+
+ 
+-  KeyLen = AsciiStrLen (KeyLabel);
+-  if ((AsciiStrnCmp (HelpString, KeyLabel, KeyLen) == 0) &&
+-      (HelpString[KeyLen] == '=') &&
+-      (HelpString[KeyLen + 1] != '\0'))
+-  {
+-    return HelpString + KeyLen + 1;
+-  }
+-
+-  return HelpString;
 +  Sep = ChromeBox (Dock);
 +  lv_obj_set_size (Sep, THEME_BORDER_PANE, LV_PCT (50));
 +  lv_obj_set_style_bg_color (Sep, lv_color_hex (THEME_COLOR_DOCK_BORDER), 0);
 +  lv_obj_set_style_bg_opa (Sep, LV_OPA_COVER, 0);
-+}
-+
-+/**
+ }
+ 
+ /**
+-  Build the footer: chip row of registered hotkeys plus standard nav chips.
 +  Build the dock: a rounded bar floating above the bottom edge of the
 +  screen, with the navigation keys and, after a separator, the hotkeys
 +  registered for the form.
-+**/
-+STATIC
-+VOID
+ **/
+ STATIC
+ VOID
+-BuildFooter (
 +BuildDock (
    IN lv_obj_t                    *Screen,
 -  IN FORM_DISPLAY_ENGINE_FORM    *FormData
@@ -1479,7 +1502,7 @@ index 16875dc..5aa9499 100644
 -  lv_obj_set_style_pad_column (Bar, THEME_PAD_FOOTER_COL_GAP, 0);
 -  lv_obj_set_flex_flow (Bar, LV_FLEX_FLOW_ROW);
 -  lv_obj_set_flex_align (Bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
--  lv_obj_clear_flag (Bar, LV_OBJ_FLAG_SCROLLABLE);
+-  lv_obj_set_scrollable (Bar, false);
 +  CONST CHAR8      *Desc;
 +  UINTN            KeyLen;
 +  BOOLEAN          First;
@@ -1544,7 +1567,7 @@ index 16875dc..5aa9499 100644
    if ((FormData != NULL) && !IsListEmpty (&FormData->HotKeyListHead)) {
      for (Link = FormData->HotKeyListHead.ForwardLink;
           Link != &FormData->HotKeyListHead;
-@@ -425,12 +960,34 @@ BuildFooter (
+@@ -457,12 +960,34 @@ BuildFooter (
        if ((HotKey->KeyData == NULL) || (HotKey->HelpString == NULL)) {
          continue;
        }
@@ -1555,7 +1578,7 @@ index 16875dc..5aa9499 100644
        }
 +
        Utf8 = ChromeUcs2ToUtf8 (HotKey->HelpString);
--      AddHotKeyChip (Bar, KeyLabel, Utf8 != NULL ? Utf8 : "");
+-      AddHotKeyChip (Bar, KeyLabel, HotKeyChipDescription (KeyLabel, Utf8));
 +      Desc = Utf8;
 +      //
 +      // Help strings such as "F10=Save" repeat the key that the key cap
@@ -1580,7 +1603,7 @@ index 16875dc..5aa9499 100644
        if (Utf8 != NULL) {
          FreePool (Utf8);
        }
-@@ -438,164 +995,233 @@ BuildFooter (
+@@ -470,164 +995,233 @@ BuildFooter (
    }
  }
  
@@ -1721,7 +1744,7 @@ index 16875dc..5aa9499 100644
 -    lv_obj_set_style_bg_color (Screen, lv_color_hex (THEME_COLOR_BACKDROP), 0);
 -    lv_obj_set_style_bg_opa (Screen, LV_OPA_COVER, 0);
 -    lv_obj_set_style_pad_all (Screen, 0, 0);
--    lv_obj_clear_flag (Screen, LV_OBJ_FLAG_SCROLLABLE);
+-    lv_obj_set_scrollable (Screen, false);
 -
 -    HorRes = LV_HOR_RES;
 -    VerRes = LV_VER_RES;
@@ -1809,7 +1832,7 @@ index 16875dc..5aa9499 100644
 -    lv_obj_set_flex_flow (Frame, LV_FLEX_FLOW_COLUMN);
 -    lv_obj_set_style_pad_all (Frame, 0, 0);
 -    lv_obj_set_style_pad_row (Frame, 0, 0);
--    lv_obj_clear_flag (Frame, LV_OBJ_FLAG_SCROLLABLE);
+-    lv_obj_set_scrollable (Frame, false);
 -
 -    ChromeRoot = Frame;
 -  } else {
@@ -1829,7 +1852,7 @@ index 16875dc..5aa9499 100644
 -    lv_obj_set_flex_flow (Screen, LV_FLEX_FLOW_COLUMN);
 -    lv_obj_set_style_pad_all (Screen, 0, 0);
 -    lv_obj_set_style_pad_row (Screen, 0, 0);
--    lv_obj_clear_flag (Screen, LV_OBJ_FLAG_SCROLLABLE);
+-    lv_obj_set_scrollable (Screen, false);
 -  }
 -
 -  // Header / subtitle / [content row | help pane] / footer in flex order.
@@ -1877,7 +1900,7 @@ index 16875dc..5aa9499 100644
 -    lv_obj_set_style_pad_all (Middle, 0, 0);
 -    lv_obj_set_style_pad_column (Middle, 0, 0);
 -    lv_obj_set_style_bg_opa (Middle, LV_OPA_TRANSP, 0);
--    lv_obj_clear_flag (Middle, LV_OBJ_FLAG_SCROLLABLE);
+-    lv_obj_set_scrollable (Middle, false);
 -
 -    // Left: scrollable form rows (transparent column).
 -    Content = lv_obj_create (Middle);
@@ -1891,9 +1914,9 @@ index 16875dc..5aa9499 100644
 -    lv_obj_set_style_pad_bottom (Content, THEME_PAD_CONTENT_Y, 0);
 -    lv_obj_set_style_pad_row (Content, THEME_PAD_CONTENT_ROW_GAP, 0);
 -    lv_obj_set_style_bg_opa (Content, LV_OPA_TRANSP, 0);
--    lv_obj_add_flag (Content, LV_OBJ_FLAG_SCROLLABLE);
--    lv_obj_clear_flag (Content, LV_OBJ_FLAG_SCROLL_ELASTIC);
--    lv_obj_clear_flag (Content, LV_OBJ_FLAG_SCROLL_MOMENTUM);
+-    lv_obj_set_scrollable (Content, true);
+-    lv_obj_set_scroll_elastic (Content, false);
+-    lv_obj_set_scroll_momentum (Content, false);
 -    LvglThemeApplyBodyFont (Content);
 -
 -    // Right: help pane (percentage width). Header label "Help" + body label.
@@ -1911,7 +1934,7 @@ index 16875dc..5aa9499 100644
 -    lv_obj_set_style_pad_bottom (HelpPane, THEME_PAD_HELPPANE_Y, 0);
 -    lv_obj_set_style_pad_row (HelpPane, THEME_PAD_HELPPANE_ROW_GAP, 0);
 -    lv_obj_set_flex_flow (HelpPane, LV_FLEX_FLOW_COLUMN);
--    lv_obj_clear_flag (HelpPane, LV_OBJ_FLAG_SCROLLABLE);
+-    lv_obj_set_scrollable (HelpPane, false);
 -
 -    HelpHeader = lv_label_create (HelpPane);
 -    lv_label_set_text (HelpHeader, "Help");
@@ -1948,7 +1971,7 @@ index 16875dc..5aa9499 100644
  
    return Content;
  }
-@@ -610,8 +1236,11 @@ AptioChromeTeardown (
+@@ -642,8 +1236,11 @@ AptioChromeTeardown (
      lv_timer_delete (mClockTimer);
      mClockTimer = NULL;
    }
@@ -1962,7 +1985,7 @@ index 16875dc..5aa9499 100644
  }
  
  VOID
-@@ -625,3 +1254,24 @@ AptioSetHelpText (
+@@ -657,3 +1254,24 @@ AptioSetHelpText (
    }
    lv_label_set_text (mHelpLabel, (Utf8 != NULL) ? Utf8 : "");
  }
@@ -1988,7 +2011,7 @@ index 16875dc..5aa9499 100644
 +  return mBackButton;
 +}
 diff --git a/LvglDisplayEngineDxe/LvglAptioChrome.h b/LvglDisplayEngineDxe/LvglAptioChrome.h
-index 901b0a5..9fc1167 100644
+index 901b0a5904..9fc116730c 100644
 --- a/LvglDisplayEngineDxe/LvglAptioChrome.h
 +++ b/LvglDisplayEngineDxe/LvglAptioChrome.h
 @@ -1,6 +1,6 @@
@@ -2092,7 +2115,7 @@ index 901b0a5..9fc1167 100644
 +
  #endif // LVGL_APTIO_CHROME_H_
 diff --git a/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf b/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
-index 76e075c..eb8d738 100644
+index 76e075cfb5..eb8d7386da 100644
 --- a/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
 +++ b/LvglDisplayEngineDxe/LvglDisplayEngineDxe.inf
 @@ -39,6 +39,7 @@
@@ -2122,7 +2145,7 @@ index 76e075c..eb8d738 100644
  [Depex]
    gEfiHiiDatabaseProtocolGuid AND gEfiHiiConfigRoutingProtocolGuid AND gEfiGraphicsOutputProtocolGuid
 diff --git a/LvglDisplayEngineDxe/LvglFormRenderer.c b/LvglDisplayEngineDxe/LvglFormRenderer.c
-index 189b477..bd091be 100644
+index 9976eaf005..8336775fe6 100644
 --- a/LvglDisplayEngineDxe/LvglFormRenderer.c
 +++ b/LvglDisplayEngineDxe/LvglFormRenderer.c
 @@ -44,6 +44,71 @@ STATIC lv_obj_t  *mContentPanel = NULL;
@@ -2916,7 +2939,7 @@ index 189b477..bd091be 100644
    //
    // Confirm (Save / Load) button.
    //
--  ConfirmBtn = lv_btn_create (Shell.BtnRow);
+-  ConfirmBtn = lv_button_create (Shell.BtnRow);
 -  Lbl        = lv_label_create (ConfirmBtn);
 -  {
 -    CHAR8  ConfirmText[64];
@@ -2933,7 +2956,7 @@ index 189b477..bd091be 100644
    // Optional Discard button (shown for "unsaved changes" popup only).
    //
    if (ShowDiscard) {
--    DiscardBtn = lv_btn_create (Shell.BtnRow);
+-    DiscardBtn = lv_button_create (Shell.BtnRow);
 -    Lbl        = lv_label_create (DiscardBtn);
 -    lv_label_set_text (Lbl, "Discard (N)");
 -    LvglThemeStyleButtonLabel (DiscardBtn, Lbl);
@@ -2945,7 +2968,7 @@ index 189b477..bd091be 100644
    //
    // Cancel button.
    //
--  CancelBtn = lv_btn_create (Shell.BtnRow);
+-  CancelBtn = lv_button_create (Shell.BtnRow);
 -  Lbl       = lv_label_create (CancelBtn);
 -  lv_label_set_text (Lbl, "Cancel (Esc)");
 -  LvglThemeStyleButtonLabel (CancelBtn, Lbl);
@@ -3505,9 +3528,10 @@ index 189b477..bd091be 100644
  {
    lv_obj_set_size (Row, LV_PCT (100), LV_SIZE_CONTENT);
    lv_obj_set_flex_flow (Row, LV_FLEX_FLOW_ROW);
+-  lv_obj_set_scrollable (Row, false);
 +  lv_obj_set_flex_align (Row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 +  lv_obj_set_style_pad_column (Row, THEME_PAD_ROW_GAP, 0);
-   lv_obj_clear_flag (Row, LV_OBJ_FLAG_SCROLLABLE);
++  lv_obj_clear_flag (Row, LV_OBJ_FLAG_SCROLLABLE);
  
 -  // default: panel-tinted capsule
 +  // default: transparent on the card
@@ -4704,7 +4728,7 @@ index 189b477..bd091be 100644
  
    Text = GetPromptUtf8 (Statement, HiiHandle);
  
--  Btn = lv_btn_create (Parent);
+-  Btn = lv_button_create (Parent);
 +  if (mGridMenu) {
 +    CreateGridTile (Parent, Statement, Text, Group);
 +    if (Text != NULL) {
@@ -5034,7 +5058,7 @@ index 189b477..bd091be 100644
    lv_obj_t  *Btn;
 -  lv_obj_t  *Lbl;
  
--  Btn = lv_btn_create (Row);
+-  Btn = lv_button_create (Row);
 -  Lbl = lv_label_create (Btn);
 -  lv_label_set_text (Lbl, Label);
 -  LvglThemeStyleButtonLabel (Btn, Lbl);

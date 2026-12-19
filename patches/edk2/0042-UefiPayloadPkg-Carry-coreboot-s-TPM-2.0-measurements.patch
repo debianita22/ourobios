@@ -32,16 +32,25 @@ Tcg2Dxe, which has them all.
 Nothing changes without a TPM2 table, or with one whose log area does
 not start with a "Spec ID Event03" (a TPM 1.2 log, or none).
 
+MrChromebox's tree publishes coreboot's log too since dcf4844f3, from
+its CBMEM entry, for a log with the SHA-256 digest alone: the events of
+a TPM 2.0 with the SHA-1 bank too (coreboot's TPM_MEASURED_BOOT_SHA1_BANK,
+as on the M920x) are left out there, and the log area of the TPM2 table
+stays. This one, which takes every digest of each event, takes its
+place: UefiPayloadEntry builds Tcg2EventLog.c instead of Tpm2LogHob.c
+and no longer calls BuildCorebootTpm2EventHobs(), so that no event is
+handed to Tcg2Dxe twice.
+
 TEST=gcc -fsyntax-only -Wall -Wextra -Werror of Tcg2EventLog.c with the
 EDK2 headers, debug and MDEPKG_NDEBUG.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  .../UefiPayloadEntry/Tcg2EventLog.c           | 229 ++++++++++++++++++
- .../UefiPayloadEntry/UefiPayloadEntry.c       |   5 +
+ .../UefiPayloadEntry/UefiPayloadEntry.c       |  10 +-
  .../UefiPayloadEntry/UefiPayloadEntry.h       |  11 +
- .../UefiPayloadEntry/UefiPayloadEntry.inf     |   3 +
- 4 files changed, 248 insertions(+)
+ .../UefiPayloadEntry/UefiPayloadEntry.inf     |   2 +-
+ 4 files changed, 246 insertions(+), 6 deletions(-)
  create mode 100644 UefiPayloadPkg/UefiPayloadEntry/Tcg2EventLog.c
 
 diff --git a/UefiPayloadPkg/UefiPayloadEntry/Tcg2EventLog.c b/UefiPayloadPkg/UefiPayloadEntry/Tcg2EventLog.c
@@ -280,10 +289,22 @@ index 0000000000..c664661ef9
 +  Tpm2->Checksum = CalculateCheckSum8 ((UINT8 *)Tpm2, Tpm2->Length);
 +}
 diff --git a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c
-index 8f4be85466..c892b29063 100644
+index 9d5841f89d..77fadca326 100644
 --- a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c
 +++ b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.c
-@@ -480,6 +480,11 @@ BuildHobFromBl (
+@@ -455,11 +455,6 @@ BuildHobFromBl (
+     DEBUG ((DEBUG_INFO, "Created Tcg Physical Presence info hob\n"));
+   }
+ 
+-  //
+-  // Continue coreboot's TPM 2.0 event log into the HOBs Tcg2Dxe replays.
+-  //
+-  BuildCorebootTpm2EventHobs ();
+-
+   //
+   // Hand the probed FIFO TPM controller to the GSC device library.
+   //
+@@ -514,6 +509,11 @@ BuildHobFromBl (
    AcpiBoardInfo = BuildHobFromAcpi (AcpiTableHob->Rsdp);
    ASSERT (AcpiBoardInfo != NULL);
  
@@ -296,7 +317,7 @@ index 8f4be85466..c892b29063 100644
    // Parse memory info and build memory HOBs for reserved DRAM and MMIO
    //
 diff --git a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.h b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.h
-index 0d60920142..ab9486b884 100644
+index 4274a4131d..e688642343 100644
 --- a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.h
 +++ b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.h
 @@ -235,6 +235,17 @@ BuildHobFromAcpi (
@@ -318,33 +339,18 @@ index 0d60920142..ab9486b884 100644
    Allocates one or more pages .
  
 diff --git a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.inf b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.inf
-index b4f5768f21..e8249a1256 100644
+index 4cdac6a5c8..ad2445de58 100644
 --- a/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.inf
 +++ b/UefiPayloadPkg/UefiPayloadEntry/UefiPayloadEntry.inf
-@@ -25,6 +25,7 @@
+@@ -25,7 +25,7 @@
    UefiPayloadEntry.c
    LoadDxeCore.c
    AcpiTable.c
+-  Tpm2LogHob.c
 +  Tcg2EventLog.c
  
  [Sources.Ia32]
    X64/VirtualMemory.h
-@@ -45,6 +46,7 @@
-   MdeModulePkg/MdeModulePkg.dec
-   UefiCpuPkg/UefiCpuPkg.dec
-   UefiPayloadPkg/UefiPayloadPkg.dec
-+  SecurityPkg/SecurityPkg.dec
- 
- [LibraryClasses]
-   BaseMemoryLib
-@@ -74,6 +76,7 @@
-   gEfiSmmStoreInfoHobGuid
-   gEfiTcgPhysicalPresenceInfoHobGuid
-   gEfiBootMediaInfoHobGuid
-+  gTcgEvent2EntryHobGuid
- 
- [FeaturePcd.IA32]
-   gEfiMdeModulePkgTokenSpaceGuid.PcdDxeIplSwitchToLongMode      ## CONSUMES
 -- 
-2.47.3
+2.43.0
 

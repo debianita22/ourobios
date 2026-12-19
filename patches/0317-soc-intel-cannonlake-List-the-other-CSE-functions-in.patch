@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Domenico D'Arrigo <d.darrigo@outlook.it>
+Date: Sat, 5 Dec 2026 01:24:19 +0100
+Subject: [PATCH] soc/intel/cannonlake: List the other CSE functions in the
+ D-state table
+
+The table of the minimum sleep states lists the CSE (HECI1, 00:16.0)
+but none of its other functions: HECI2, IDE-R, KT, HECI3 and HECI4. A
+board that enables one of them gets "Unknown min d_state for PCI:
+00:16.x" twice at every boot, once from the count and once from the
+list of acpi_lpi_get_constraints(). The Lenovo ThinkCentre M720q/M920q
+enables HECI3 (00:16.4) in its devicetree, and its log has the warning
+for 00:16.4 whenever the ME runs normally.
+
+Those functions have no node in the ASL of Cannon Lake, although
+soc_acpi_name() names them (CSE2, CSED, CSKT, CSE3): a constraint for
+one of them would refer to an object that is not in the namespace. So
+list them with ACPI_DEVICE_SLEEP_NONE, which acpi_lpi_get_constraints()
+already treats as no constraint. The _DSM of PEPD stays the same; only
+the warning goes away.
+
+TEST=Build of the Lenovo ThinkCentre M920x. Not yet booted on the board.
+
+Change-Id: I3f95380952b2e3641ce7a1338ecb1b02c586b52c
+---
+ src/soc/intel/cannonlake/acpi.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/soc/intel/cannonlake/acpi.c b/src/soc/intel/cannonlake/acpi.c
+index 71397191..4469f5f0 100644
+--- a/src/soc/intel/cannonlake/acpi.c
++++ b/src/soc/intel/cannonlake/acpi.c
+@@ -186,6 +186,12 @@ static struct min_sleep_state min_pci_sleep_states[] = {
+ 	{ PCH_DEVFN_I2C2,	ACPI_DEVICE_SLEEP_D3 },
+ 	{ PCH_DEVFN_I2C3,	ACPI_DEVICE_SLEEP_D3 },
+ 	{ PCH_DEVFN_CSE,	ACPI_DEVICE_SLEEP_D0 },
++	/* No node in the ASL, so no constraint: known, not a warning */
++	{ PCH_DEVFN_CSE_2,	ACPI_DEVICE_SLEEP_NONE },
++	{ PCH_DEVFN_CSE_IDER,	ACPI_DEVICE_SLEEP_NONE },
++	{ PCH_DEVFN_CSE_KT,	ACPI_DEVICE_SLEEP_NONE },
++	{ PCH_DEVFN_CSE_3,	ACPI_DEVICE_SLEEP_NONE },
++	{ PCH_DEVFN_CSE_4,	ACPI_DEVICE_SLEEP_NONE },
+ 	{ PCH_DEVFN_SATA,	ACPI_DEVICE_SLEEP_D3 },
+ 	{ PCH_DEVFN_I2C4,	ACPI_DEVICE_SLEEP_D3 },
+ 	{ PCH_DEVFN_I2C5,	ACPI_DEVICE_SLEEP_D3 },
+-- 
+2.56.1
+

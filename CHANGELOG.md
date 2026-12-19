@@ -6,6 +6,277 @@ version they lead to. There is no v1.6.3: its candidates led to v1.7.0,
 whose section has its changes. For the releases before v1.3.0, see their notes on
 the [releases page](https://github.com/debianita22/ourobios/releases).
 
+## v1.8.0
+
+Not released: two pre-releases, v1.8.0-rc1 (from the branch
+`ci-test/v1.8.0-pins`) and v1.8.0-rc2 (from `ci-test/v1.8.0-rc2`), on
+top of v1.7.0, which is not released yet either. None of it ran on a
+machine. What was run: the unit tests of coreboot, the update test in
+QEMU and the builds of the CI. The rows for the machines are LOCK-11 to
+LOCK-13 and MEM-25 of [docs/testing.md](docs/testing.md), with UPD-02,
+TPM-03 and BOOT-02 for v1.8.0-rc2, in the order of
+[docs/test-v1.8.0.md](docs/test-v1.8.0.md). The ACPI tables change
+only with the coreboot pins (their entries, *coreboot 26.09-959* and
+*coreboot 26.12-3*).
+
+- **EDK II: MrChromebox's `uefipayload_2611`, on TianoCore
+  `edk2-stable202611`** (v1.8.0-rc2, issues #15 and #16): the package
+  and `patches/tianocore` come from `d1c9e781c945`, 99 commits of
+  MrChromebox on the tag of 2026-11-17 (638 commits of TianoCore after
+  `edk2-stable202608`), and the ROMs build that tag
+  ([docs/edk2-migration.md](docs/edk2-migration.md#edk2-stable202611-issue-16)).
+  Six patches of the project are in the tag and leave the series
+  (`edk2/0041`, the short-form hard drive boot paths, and `0047`-`0051`,
+  the BOS descriptors of USB devices and two double frees of the boot
+  manager); `edk2/0042`, `0058` and `0065` keep the project's versions
+  where MrChromebox's branch now has its own (the TPM 2.0 log of
+  coreboot with every bank, the trigger of the options locked at boot,
+  the store mapped only where the GCD has a hole). For the boards: the
+  APs wait with MWAIT, not HLT, where the CPU has it, and the payload
+  takes the number of CPUs from the MADT instead of waiting 50 ms for
+  them to check in; the front page prints the firmware date as
+  yyyy-mm-dd; PCI resources with fixed BARs and Enhanced Allocation
+  (`fe00f5464c`), resource HOBs checked against the GCD
+  (`2b92c6d499`), the variable driver's error paths (`8bf75267f9`,
+  `586194e306`). OpenSSL stays 3.5.7: CVE-2026-35189 is not fixed by
+  this tag. **To check on the machines**: the boot and its time
+  (BOOT-02), every CPU in Linux (`nproc` as before), the setup, an
+  update (UPD-02, below). The mirrors need the tags
+  `pin-d1c9e781c945` and `pin-04364528788e`.
+- **Updates from the disk after the new boot mode** (`edk2/0070`):
+  from `edk2-stable202611` the payload takes the boot mode from
+  coreboot's table, and coreboot reports a flash update for a boot that
+  looks for capsules on the disk too, which is how `tools/update.py
+  stage` and *Update from a USB drive* deliver them. The payload took
+  that boot mode for capsules in memory, and EDK II resets a machine
+  that is in it with no capsule in memory: an update staged on the disk
+  would have restarted the machine before the disks were read, its
+  request cleared, nothing applied. The payload now looks for the
+  capsules in memory themselves. What is left of the new boot mode in
+  such a boot: when the disks hold no update, the payload boots on with
+  `CapsuleLast` deleted, the variable that tells the OS the result of
+  the last update. **To check**: UPD-02 from v1.8.0-rc2 to the next
+  candidate.
+- **The HPET timer with nested interrupts** (`edk2/0069`): the tag's DXE
+  core asserts that interrupts do not nest more than 19 levels deep
+  (`ef437b30ad`), and the HPET timer of the boards let a burst of timer
+  interrupts nest without a bound, as the timers of OvmfPkg did before
+  `NestedInterruptTplLib` (TianoCore bugzilla 4162): the DEBUG payloads
+  of the update test and of `edk2-upstream` stopped at that ASSERT
+  under QEMU's TCG, at a different point of each boot. The HPET timer
+  now lowers the TPL with `NestedInterruptTplLib` too, as the LAPIC
+  timer of `UefiPayloadPkg` does; on the machines the timer interrupt
+  is the one of every boot, and a release build has no ASSERT. The two
+  ROMs of `edk2-upstream` without patches use the tag's LAPIC timer.
+- **coreboot 26.12-3** (v1.8.0-rc2, 2026-12-18, from 26.09-959 of
+  2026-12-04, issue #4): the pin moved by 182 upstream commits, three
+  after the 26.12 tag. Six patches are upstream and leave the series:
+  0018 and 0019 (the xHCI `MaxPorts` and the over-current mapping of
+  USB2 ports 8 to 13 of Lynx Point), 0203 and 0204 (the pre-RAM TPM log
+  kept inside its region and started before vboot's first measurement:
+  `66bbf03e` and `ef7652a5` do the same), 0212 (the parameters of the
+  gsmi SMI handler checked against SMRAM, `2519e39c`) and 0316 (the IGD
+  option ROM in the SSDT only with a VGA BIOS, `d59183da`). 0201 (the
+  SHA-1 bank of the M920x's TPM) and 0223 (nothing measured on an S3
+  resume) are rebased on upstream's log: with both banks the pre-RAM
+  log holds the 16 entries that fit its 2 KiB. Eight patches were
+  exported again for their context, the other 292 apply as they were.
+  For the machines: the TPM driver no longer takes a stale response for
+  a success (`5a68ed62`) and reads the PCR banks of a TPM 2.0 field by
+  field (`8b802576`); coreboot keeps the access attributes of a setup
+  option when it writes it again (it gave it the default ones, which
+  made a boot-service-only option visible at runtime), repairs
+  attributes that are not valid and refuses to write an authenticated
+  variable (`9787b297`); **M920x**: the boot stops if the APs cannot be started
+  with SMM (`f7f284cf`), and the IGD's DMAR reserved region is checked
+  against its bounds (`f29839ac`). The read-only interface was checked
+  by hand (`rw-ok` in
+  [configs/ro-interface.txt](configs/ro-interface.txt) and
+  [boards/m920x/ro-interface.txt](boards/m920x/ro-interface.txt)): the
+  slots read the pre-RAM log that the RO part of v1.5.0 writes, vboot
+  and the cache-as-RAM layout are the same. The NRI training and the
+  FSP-M settings do not change: no training again for the pin. The unit
+  tests of coreboot need cmocka 2.0.5 from 26.12, which
+  `tools/build.sh` fetches as `3rdparty/cmocka`. **To check**: TPM-03
+  (the log replays to the PCRs of every bank), BOOT-03.
+
+- **The locks armed before code that is not the firmware's**
+  (`edk2/0068`): coreboot's locks of the setup options and of the switch
+  to the other firmware slot were armed when a boot option was started.
+  The boot manager runs other code before that: the option ROMs of the
+  devices, and the `Driver####` and `SysPrep####` options, which an OS
+  creates with a write of a variable (`efibootmgr --driver`,
+  `--sysprep`). With Secure Boot off, or signed, such an image ran with
+  the locks open and could write the options as the setup does: *BIOS
+  Lock* off for the next boot, from an OS that could not turn it off
+  itself. The payload now arms the locks before it loads the first image
+  that does not come from the firmware itself, and registers them before
+  any such image can be loaded, so that one that calls
+  `ExitBootServices()` is locked out too. **What changes for the user**:
+  in a boot where such an image ran, the setup cannot save; it says why
+  and offers to restart into the setup, where none is loaded and the
+  settings save. The OS sees such a boot in a volatile variable,
+  `OptionLockEarly`, and `tools/hw-report.py` says so (FLASH-01). The same boot is what an OS asks for with *restart into
+  the firmware settings* (`systemctl reboot --firmware-setup`,
+  *Advanced startup* of Windows): in it the firmware loads no
+  `Driver####` and no `SysPrep####` option, and of the option ROMs only
+  that of a graphics card, until a boot option is started. **M920x with
+  a card on the riser that has an option ROM** (*Option ROMs of the
+  cards*, on by default; the W541 loads none): its driver runs at every
+  boot, so the setup saves only after that restart, one more than
+  before for each change; with *Graphics cards only* that holds for a
+  graphics card alone. A machine without a card is as before.
+- **A reclaim of the variable store with fewer erases** (patch 0314,
+  `edk2/0067`): with the lock of the options armed, a store that fills
+  under the OS is reclaimed in SMM, with the OS stopped; on a W541 that
+  took 7.7 s, and 8.7 s for the first of a boot (v1.7.0-rc15), nearly
+  all of it in seven or eight erases of 64 KiB, about a second each on
+  its flash. Three of them were of the staging area, erased whole by
+  the payload: it now erases a block only if it holds something, one
+  block for a store that fits one, and writes only the bytes that are
+  not free space. One or two were of the block of the commit record,
+  which is now ended by a write of zeros over it, in a slot of its own;
+  the block is erased once its 32 slots are used, by coreboot at boot
+  before a reclaim can run into it. Four erases are left, three of them
+  of the store itself, and five for the first reclaim after a boot in
+  which the payload reclaimed the store by itself: the time of a
+  reclaim on the two machines is to be measured (LOCK-11). The notes that the handler leaves when it
+  refuses a reclaim are a log in the same block, the last one the
+  latest (`docs/tests/v1.8.0/scripts/storeinfo.py`).
+- **EDK II: the 17 commits of MrChromebox after `6c14abf865e0`**
+  (v1.8.0-rc1, issue #15): the package and `patches/tianocore` came from
+  `7b08bcafb3e4` of `uefipayload_2608`, still on `edk2-stable202608`
+  ([docs/edk2-migration.md](docs/edk2-migration.md#the-commits-after-6c14abf-v180)).
+  For the boards: ext4 volumes are read by the ext2 driver of EfiFs 1.13,
+  which reads ext2, ext3 and ext4, in place of rEFInd's ext4 driver, which
+  MrChromebox dropped (`edk2/0027` keeps it when the other file systems are
+  left out; it is GPL-3.0-or-later, rEFInd's was GPL-2.0); with a boot
+  time-out of 0 the boot manager no longer draws the key prompt; an iPXE
+  or CSMWrap boot option whose volume moved after an update is replaced,
+  not added a second time; the battery driver probes the EC only for the
+  board vendor of SMBIOS (`LENOVO` on both boards, so the ThinkPad EC is
+  still probed) and only after a check that its port answers, which
+  should shorten the probe where no EC answers (the M920x: to measure,
+  BOOT-01); a PXE or HTTP boot option is
+  no longer put before the internal disks. The ECAM window stays reserved
+  in the memory map of the OS by MrChromebox's way (`21e9e14133b1`),
+  which also keeps it MMIO for the payload: `edk2/0052`, the backport of
+  his earlier commit, is gone. The PCI root bridge has an aperture on each
+  side of the ECAM window (`7dfa8604f0b4`): on the M920x the BAR of the
+  SPI controller, left out up to v1.7.0, is in the one above, and
+  `tools/hw-report.py` (PCI-09) replays the new rule. The NetworkPkg fix
+  for CVE-2026-97631 and the boot logo, iPXE and network drivers read from
+  CBFS (`CbfsPayloadAssetsDxe`) come too: the payload of the boards has
+  no NetworkPkg, and their CBFS has none of those files, so the logo and
+  iPXE are the ones of the payload. **To check on the machines**: boot
+  menu entries (iPXE, CSMWrap, no duplicates), the splash, `fwts mcfg`
+  (CONF-07), PCI-09, a Linux boot from an ext4 `/boot` through the
+  firmware, the boot time (BOOT-01). The mirror needs the tag
+  `pin-7b08bcafb3e4` (`tools/upstream.sh mirror`).
+- **`tools/build.sh` cleans the BaseTools** that an EDK2 tree built at
+  another commit (v1.8.0-rc1): they stopped the payload build of a tree
+  that went back from one tag to the other.
+- **W541 (`nri`): the DRAM voltage is the board's** (patch 0315): the
+  native RAM init took 1.5 V for a set of modules of which one is not
+  DDR3L, as the MRC does, on a board that feeds 1.35 V and nothing
+  else. With DDR3L modules nothing changes but the key of the saved
+  training: **the W541 `nri` trains once more after the update**
+  (MEM-25).
+- **The update test in QEMU starts code before a boot option**: a
+  `Driver0000` option with a driver from the disk
+  (`tools/efi/slot-lock-driver.c`) that asks coreboot for the other
+  slot at once. coreboot must refuse, and in a boot asked to end in the
+  setup the driver must not be loaded at all.
+- **coreboot 26.09-959** (2026-12-04, from 26.09-607 of 2026-11-09,
+  issue #4): the pin moved by 352 upstream commits. Patch 0021 (the
+  `_UID` of BAT1) is upstream (`ab41b069`) and leaves the series. coreboot
+  now revokes the full flash access of the SMMSTORE handler on S3 resume
+  and lets a zero argument end it at any time (`68c85994`): 0050 (the
+  payload ending it) and 0116 (none on S3 resume) leave the series, and
+  0052 keeps only its rule that another command before the firmware's
+  decision decides against it. 0105 (the framebuffer limit at runtime)
+  moved into the new `Setup_Framebuffer` of coreboot's libgfxinit glue
+  (`drivers/intel/gma`, `bd5c2139`, which sets
+  the framebuffer up again when an output fails to come up); 0175, 0273
+  and 0282 pass the new argument of `walk_variables()` (`d34d28b2`: a
+  lookup checks only the header after the last record, not all the free
+  space): the lookups of the option lock do the same, the walks that
+  come before a write (the reset of the options, the option lock's set,
+  the reclaim) still check all the free space. New patch 0316: the IGD's
+  option ROM in the SSDT (`ebe7d19c`) only with a VGA BIOS, which the
+  M920x does not have: without it its log would have two new warnings.
+  The other 298 patches apply as they were, 25 of them exported again
+  for their context. iPXE goes from 2022.1 to 2026.11 (`21f9cda4d5fd`),
+  the commit coreboot pins; it also builds with GCC 16 and binutils 2.47,
+  where the 2022.1 iPXE stopped on its own `-Werror` (`regparm`,
+  `.note.GNU-stack`). For the machines: on S3 resume coreboot stops with an
+  error if SMM does not confirm the revocation; a read of a setup option
+  no longer reads all the free space of the store (`d34d28b2`, faster
+  in romstage, where the flash is not cached); libgfxinit has 11 new
+  commits (HDMI sinks driven in HDMI mode, fixed DP N values, MST hubs in
+  SST mode, the wait for the panel); **W541**: the display power well
+  stays on after libgfxinit when the Intel display audio (0:3.0) is on
+  (`667bb51c`), and the DSDT has the lid methods of the GMA OpRegion
+  (`SLID`, `GLID`, which nothing calls); **M920x**: a change of the ME
+  setting through HECI stores its attempt counter first, resets only
+  after the ME accepted it and waits 500 ms before the reset
+  (`296bb664`), and the CNVi Wi-Fi gets empty `_PS0` and `_PS3`. The
+  read-only interface was checked by hand (`rw-ok` in
+  [configs/ro-interface.txt](configs/ro-interface.txt) and
+  [boards/m920x/ro-interface.txt](boards/m920x/ro-interface.txt)): vboot
+  and the TPM code did not change, the cache-as-RAM layout and the
+  pre-RAM state are the same. The sources keyed into the NRI training
+  and the FSP-M settings of the M920x did not change (no training
+  again for the pin), and the new FSP and microcode carry nothing for
+  Coffee Lake or Haswell.
+- **Two messages of the M920x that were wrong** (patches 0317 and
+  0318), from the diagnosis of v1.7.0-rc15 on the owner's M920x
+  (i7, ME running): coreboot's log had *Unknown min d_state for PCI:
+  00:16.4* twice at every boot. The board's devicetree enables HECI3,
+  which the table of the minimum D-states of Cannon Lake did not list
+  (on the i3 test machine, with the ME soft disabled, the function is
+  hidden). It is now listed without a constraint, as it has no node in
+  the ASL: the `_DSM` of PEPD does not change. The TPM's physical
+  presence interface gave the OS, after a power cycle, a *last
+  operation* and its result that were whatever the DRAM held
+  (`/sys/class/tpm/tpm0/ppi/response` read `3981912934 0: Success`);
+  the last operation is now checked as the pending request was, and
+  cleared when it is not an operation of the TPM. Neither changes what
+  the machine does; both ran only as builds, not on a machine yet.
+- **LVGL at the head of `release/v9.6`** (`LVGL_COMMIT` of
+  `tools/build.sh`, `patches/lvglpkg/0022`): in v1.8.0-rc1 the setup's
+  LVGL moved from `v9.6.0-23-gbb1ff0af416c` to `v9.6.0-47-g776f4c4983ae`,
+  24 commits of fixes. Most are in code that the setup's `lv_conf.h` leaves out: the
+  GIF decoder, the file system cache and the `.bin` images read from a
+  file (no file system driver is on), the binary font loader and the
+  compressed fonts, drawing into a premultiplied ARGB8888 buffer, and
+  the Dave2D, VG-Lite, NemaGFX and FreeRTOS ports. In code it runs: the
+  default theme returns NULL when it cannot be allocated, and the
+  readers of the compiled-in fonts take a bitmap length, 0 for those
+  fonts, which are read as before. No source file is added or removed
+  and no option of `lv_conf.h` changes, so the list of LvglLib and its
+  configuration stay as they are; the Montserrat fonts that
+  `tools/ui-font.py` reads and the image format of `tools/logo.py` are
+  the same. The new checks of the binary font loader compare `SIZE_MAX`
+  and `UINT32_MAX` in `#if`, which the `<stdint.h>` of LvglLib could
+  not evaluate (its limits were the casts of EDK II's `MAX_UINT32` and
+  the others, and it had no `SIZE_MAX`): LvglLib stopped there, and
+  0022 gives those limits plain values, as C asks.
+  In v1.8.0-rc2 LVGL goes to `v9.6.1-2-ga750e259ae0b` (issue #14), 55
+  commits more: v9.6.1 and its fixes, among them, in code the setup
+  runs, the drop-down lists (empty options, the selection when there
+  are none, the label of the open list), a hang of
+  `lv_label_get_letter_on()` with recolor, the input device of a
+  deleted object, the extra draw size of an object, an overflow of the
+  software image transform and the blend loops of the I1, L8 and AL88
+  formats. LvglPkg moves with MrChromebox's branch to `04364528788e`,
+  which builds LVGL v9.6.0 itself (`ab3be27`) with an `lv_conf.h` made
+  anew: `lvglpkg/0020` keeps the setup's own (the asserts and argument
+  checks on, the complex gradients of the wallpaper on, the style cache
+  off) and LvglPkg's list of sources, and `0021` moves the 48 flag calls
+  of the setup's patches to the setters of v9.6, LvglPkg having moved
+  its own.
+
 ## v1.7.0
 
 Not released. It replaces v1.6.3, which never was: what that version

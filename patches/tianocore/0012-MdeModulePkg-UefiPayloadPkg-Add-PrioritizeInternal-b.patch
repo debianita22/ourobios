@@ -1,0 +1,506 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matt DeVillier <matt.devillier@gmail.com>
+Date: Tue, 24 Nov 2020 13:57:46 -0600
+Subject: [PATCH] MdeModulePkg/UefiPayloadPkg: Add PrioritizeInternal boot
+ device support
+
+[ouroBIOS: commit 19df6cf6a119 of MrChromebox's edk2, without the files
+that TianoCore's tree does not have (tools/edk2-import.py): 1 in
+edk2/OuroBiosPkg]
+
+Prefer internal or external devices when building boot order, and expose
+Boot Device Priority in Boot Maintenance Manager via PrioritizeInternal.
+
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ .../BootMaintenance.c                         |  68 ++++++++
+ .../BootMaintenanceManager.h                  |   2 +
+ .../BootMaintenanceManagerCustomizedUi.c      |   5 +
+ ...ootMaintenanceManagerCustomizedUiSupport.c |  57 +++++++
+ ...ootMaintenanceManagerCustomizedUiSupport.h |  15 ++
+ .../BootMaintenanceManagerStrings.uni         |   8 +
+ .../BootMaintenanceManagerUiLib.inf           |   1 +
+ .../BootMaintenanceManagerUiLib/FormGuid.h    |   1 +
+ .../Library/UefiBootManagerLib/BmBoot.c       | 151 +++++++++++++++++-
+ .../UefiBootManagerLib/UefiBootManagerLib.inf |   1 +
+ MdeModulePkg/MdeModulePkg.dec                 |   4 +
+ MdeModulePkg/MdeModulePkg.uni                 |   4 +
+ 12 files changed, 314 insertions(+), 3 deletions(-)
+
+diff --git a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenance.c b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenance.c
+index 8c2bf870bae593f49b8297e1ba92407968169d79..2a7baecf603b991a0fb2cc55232c46c7e9c1306f 100644
+--- a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenance.c
++++ b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenance.c
+@@ -897,6 +897,33 @@ BootMaintRouteConfig (
+     Private->BmmOldFakeNVData.BootTimeOut = NewBmmData->BootTimeOut;
+   }
+ 
++
++  DEBUG ((DEBUG_VERBOSE, "BMM: BootDevicePriority - New: %d, Old: %d\n", NewBmmData->BootDevicePriority, OldBmmData->BootDevicePriority));
++  if (CompareMem (&NewBmmData->BootDevicePriority, &OldBmmData->BootDevicePriority, sizeof (NewBmmData->BootDevicePriority)) != 0) {
++    UINT8  PrioritizeInternalValue;
++
++    // Store as legacy format: 0 = External, 1 = Internal
++    // Use Boot Maintenance Manager GUID instead of global variable GUID
++    // since PrioritizeInternal is not a standard UEFI variable
++    PrioritizeInternalValue = NewBmmData->BootDevicePriority;
++    DEBUG ((DEBUG_INFO, "BMM: Setting PrioritizeInternal to %d\n", PrioritizeInternalValue));
++    Status = gRT->SetVariable (
++                    L"PrioritizeInternal",
++                    &mBootMaintGuid,
++                    EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
++                    sizeof (UINT8),
++                    &PrioritizeInternalValue
++                    );
++    if (EFI_ERROR (Status)) {
++      DEBUG ((DEBUG_ERROR, "BMM: Failed to set PrioritizeInternal variable: %r\n", Status));
++      Offset = OFFSET_OF (BMM_FAKE_NV_DATA, BootDevicePriority);
++      goto Exit;
++    }
++
++    Private->BmmOldFakeNVData.BootDevicePriority = NewBmmData->BootDevicePriority;
++    DEBUG ((DEBUG_INFO, "BMM: Successfully set PrioritizeInternal to %d\n", PrioritizeInternalValue));
++  }
++
+   //
+   // Check data which located in Driver Options Menu and save the settings if need
+   //
+@@ -1530,6 +1557,47 @@ InitializeBmmConfig (
+ 
+   CallbackData->BmmFakeNvData.BootTimeOut = PcdGet16 (PcdPlatformBootTimeOut);
+ 
++  //
++  // Initialize BootDevicePriority from runtime variable, fallback to PCD
++  // 0 = External (default), 1 = Internal
++  //
++  {
++    UINT8    *BootDevicePriorityVar;
++    UINTN    BootDevicePriorityVarSize;
++
++    // Default to External (0) unless PCD says otherwise
++    CallbackData->BmmFakeNvData.BootDevicePriority = PcdGetBool (PcdPrioritizeInternal) ? 1 : 0;
++    BootDevicePriorityVarSize = sizeof (UINT8);
++    // Read from Boot Maintenance Manager GUID namespace (not global variable GUID)
++    BootDevicePriorityVar = AllocatePool (BootDevicePriorityVarSize);
++    if (BootDevicePriorityVar != NULL) {
++      EFI_STATUS  Status;
++      UINTN       TempSize;
++
++      TempSize = BootDevicePriorityVarSize;
++      Status   = gRT->GetVariable (L"PrioritizeInternal", &mBootMaintGuid, NULL, &TempSize, BootDevicePriorityVar);
++      if (Status == EFI_BUFFER_TOO_SMALL) {
++        FreePool (BootDevicePriorityVar);
++        BootDevicePriorityVar = AllocatePool (TempSize);
++        if (BootDevicePriorityVar != NULL) {
++          Status = gRT->GetVariable (L"PrioritizeInternal", &mBootMaintGuid, NULL, &TempSize, BootDevicePriorityVar);
++        }
++      }
++
++      if (!EFI_ERROR (Status) && (TempSize == sizeof (UINT8))) {
++        // Legacy variable: 0 = External, non-zero = Internal
++        CallbackData->BmmFakeNvData.BootDevicePriority = (*BootDevicePriorityVar != 0) ? 1 : 0;
++      }
++
++      if (BootDevicePriorityVar != NULL) {
++        FreePool (BootDevicePriorityVar);
++      }
++    }
++
++    // Also initialize OldFakeNVData to match, so CompareMem works correctly
++    CallbackData->BmmOldFakeNVData.BootDevicePriority = CallbackData->BmmFakeNvData.BootDevicePriority;
++  }
++
+   //
+   // Initialize data which located in Boot Options Menu
+   //
+diff --git a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManager.h b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManager.h
+index 34c85daa1efa44b502077035fd9233656773f004..ae50b9fb412a762c5aec5112f9ed8b0759400568 100644
+--- a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManager.h
++++ b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManager.h
+@@ -156,6 +156,7 @@ typedef enum _TYPE_OF_TERMINAL {
+ 
+ #define BOOT_TIME_OUT_VAR_OFFSET        VAR_OFFSET (BootTimeOut)
+ #define BOOT_NEXT_VAR_OFFSET            VAR_OFFSET (BootNext)
++#define BOOT_DEVICE_PRIORITY_VAR_OFFSET VAR_OFFSET (BootDevicePriority)
+ #define COM1_BAUD_RATE_VAR_OFFSET       VAR_OFFSET (COM1BaudRate)
+ #define COM1_DATA_RATE_VAR_OFFSET       VAR_OFFSET (COM1DataRate)
+ #define COM1_STOP_BITS_VAR_OFFSET       VAR_OFFSET (COM1StopBits)
+@@ -194,6 +195,7 @@ typedef enum _TYPE_OF_TERMINAL {
+ 
+ #define BOOT_TIME_OUT_QUESTION_ID        QUESTION_ID (BootTimeOut)
+ #define BOOT_NEXT_QUESTION_ID            QUESTION_ID (BootNext)
++#define BOOT_DEVICE_PRIORITY_QUESTION_ID QUESTION_ID (BootDevicePriority)
+ #define COM1_BAUD_RATE_QUESTION_ID       QUESTION_ID (COM1BaudRate)
+ #define COM1_DATA_RATE_QUESTION_ID       QUESTION_ID (COM1DataRate)
+ #define COM1_STOP_BITS_QUESTION_ID       QUESTION_ID (COM1StopBits)
+diff --git a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUi.c b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUi.c
+index d79212e75ce95b610580363dd7bab1c693072b71..1d49cbd639a015dedf65052cee3fd09c846c7d40 100644
+--- a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUi.c
++++ b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUi.c
+@@ -41,6 +41,11 @@ UiCustomizeBMMPage (
+   //
+   BmmCreateBootFromFileMenu (HiiHandle, StartOpCodeHandle);
+ 
++  //
++  // Create "Prioritize Internal Devices" checkbox.
++  //
++  BmmCreatePrioritizeInternalMenu (HiiHandle, StartOpCodeHandle);
++
+   //
+   // Find third party drivers which need to be shown in the Bmm page.
+   //
+diff --git a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUiSupport.c b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUiSupport.c
+index 864c8d777b70ac8ff0aeacdea83e758767d39c58..9e37f5f2fc72862da6934fb4e1b832ce4b9512e2 100644
+--- a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUiSupport.c
++++ b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUiSupport.c
+@@ -107,6 +107,63 @@ BmmCreateBootNextMenu (
+   HiiFreeOpCodeHandle (OptionsOpCodeHandle);
+ }
+ 
++
++/**
++  Create Prioritize Internal Devices checkbox in the page.
++
++  @param[in]    HiiHandle           The hii handle for the Uiapp driver.
++  @param[in]    StartOpCodeHandle   The opcode handle to save the new opcode.
++
++**/
++VOID
++BmmCreatePrioritizeInternalMenu (
++  IN EFI_HII_HANDLE  HiiHandle,
++  IN VOID            *StartOpCodeHandle
++  )
++{
++  VOID  *OptionsOpCodeHandle;
++
++  OptionsOpCodeHandle = HiiAllocateOpCodeHandle ();
++  ASSERT (OptionsOpCodeHandle != NULL);
++
++  //
++  // Create "External" option (value 0)
++  //
++  HiiCreateOneOfOptionOpCode (
++    OptionsOpCodeHandle,
++    STRING_TOKEN (STR_BOOT_DEVICE_PRIORITY_EXTERNAL),
++    0,
++    EFI_IFR_TYPE_NUM_SIZE_8,
++    0
++    );
++
++  //
++  // Create "Internal" option (value 1)
++  //
++  HiiCreateOneOfOptionOpCode (
++    OptionsOpCodeHandle,
++    STRING_TOKEN (STR_BOOT_DEVICE_PRIORITY_INTERNAL),
++    0,
++    EFI_IFR_TYPE_NUM_SIZE_8,
++    1
++    );
++
++  HiiCreateOneOfOpCode (
++    StartOpCodeHandle,
++    BOOT_DEVICE_PRIORITY_QUESTION_ID,
++    VARSTORE_ID_BOOT_MAINT,
++    BOOT_DEVICE_PRIORITY_VAR_OFFSET,
++    STRING_TOKEN (STR_BOOT_DEVICE_PRIORITY_PROMPT),
++    STRING_TOKEN (STR_BOOT_DEVICE_PRIORITY_HELP),
++    EFI_IFR_FLAG_CALLBACK,
++    EFI_IFR_NUMERIC_SIZE_1,
++    OptionsOpCodeHandle,
++    NULL
++    );
++
++  HiiFreeOpCodeHandle (OptionsOpCodeHandle);
++}
++
+ /**
+   Create Time Out Menu in the page.
+ 
+diff --git a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUiSupport.h b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUiSupport.h
+index d0e825b3bcceb760d232b6fe0e9aacad7c2d78da..43894f70a9e7bdc5099eb6900532331e18924bad 100644
+--- a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUiSupport.h
++++ b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerCustomizedUiSupport.h
+@@ -99,6 +99,21 @@ BmmCreateEmptyLine (
+   IN VOID            *StartOpCodeHandle
+   );
+ 
++
++/**
++  Create Prioritize Internal Devices checkbox in the page.
++
++  @param[in]    HiiHandle           The hii handle for the Uiapp driver.
++  @param[in]    StartOpCodeHandle   The opcode handle to save the new opcode.
++
++**/
++VOID
++BmmCreatePrioritizeInternalMenu (
++  IN EFI_HII_HANDLE  HiiHandle,
++  IN VOID            *StartOpCodeHandle
++  );
++
++
+ /**
+   Rename the driver name if necessary.
+ 
+diff --git a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerStrings.uni b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerStrings.uni
+index 3d47473e6c1b76800ed95ec6cc1551247447a7f7..a091ba875a2d634610256ef1fc8beefb88b499bf 100644
+--- a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerStrings.uni
++++ b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerStrings.uni
+@@ -249,6 +249,14 @@
+                                        #language fr-FR  "Boot From File"
+ #string STR_BOOT_FROM_FILE_HELP        #language en-US  "Boot system from a file or device"
+                                        #language fr-FR  "Boot system from a file or device"
++#string STR_BOOT_DEVICE_PRIORITY_PROMPT #language en-US  "Boot Device Priority"
++                                       #language fr-FR  "Boot Device Priority"
++#string STR_BOOT_DEVICE_PRIORITY_HELP   #language en-US  "Select which device type to prioritize in boot order: Internal (SATA, NVMe, eMMC) or External (USB/SD devices)"
++                                       #language fr-FR  "Select which device type to prioritize in boot order: Internal (SATA, NVMe, eMMC) or External (USB/SD devices)"
++#string STR_BOOT_DEVICE_PRIORITY_EXTERNAL #language en-US "External"
++                                         #language fr-FR "External"
++#string STR_BOOT_DEVICE_PRIORITY_INTERNAL #language en-US "Internal"
++                                           #language fr-FR "Internal"
+ #string STR_OPTIONAL_DATA              #language en-US  "Input Optional Data"
+                                        #language fr-FR  "Input Optional Data"
+ #string STR_CHANGE_ORDER               #language en-US  "Change the order"
+diff --git a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerUiLib.inf b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerUiLib.inf
+index a056dc3e8045aced8154e17eea4e10dd59ef1359..59db246b9bc307dd93099499444e0ce0c33a64a3 100644
+--- a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerUiLib.inf
++++ b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/BootMaintenanceManagerUiLib.inf
+@@ -97,3 +97,4 @@
+   gEfiMdeModulePkgTokenSpaceGuid.PcdSetupConOutRow             ## CONSUMES
+   gEfiMdeModulePkgTokenSpaceGuid.PcdSetupVideoHorizontalResolution    ## CONSUMES
+   gEfiMdeModulePkgTokenSpaceGuid.PcdSetupVideoVerticalResolution      ## CONSUMES
++  gEfiMdeModulePkgTokenSpaceGuid.PcdPrioritizeInternal         ## CONSUMES
+diff --git a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/FormGuid.h b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/FormGuid.h
+index 7a64d4cafe7f08fb2341ff5f0c1f825a8ffcb149..2992a3641132d003be211dbe4edb6172a276eba2 100644
+--- a/MdeModulePkg/Library/BootMaintenanceManagerUiLib/FormGuid.h
++++ b/MdeModulePkg/Library/BootMaintenanceManagerUiLib/FormGuid.h
+@@ -99,6 +99,7 @@ typedef struct {
+   //
+   UINT16     BootTimeOut;
+   UINT32     BootNext;
++  UINT8      BootDevicePriority;  // 0 = External, 1 = Internal
+ 
+   //
+   // This is the COM1 Attributes value storage
+diff --git a/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c b/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
+index ed615ebb25846818a568576ca5ec4e00e4afd507..6ed2873378f070aef656a8124b7139b589ea02c9 100644
+--- a/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
++++ b/MdeModulePkg/Library/UefiBootManagerLib/BmBoot.c
+@@ -26,6 +26,12 @@ EFI_GUID  mBmAutoCreateBootOptionGuid = {
+   0x8108ac4e, 0x9f11, 0x4d59, { 0x85, 0x0e, 0xe2, 0x1a, 0x52, 0x2c, 0x59, 0xb2 }
+ };
+ 
++// Boot Maintenance Manager Formset GUID (from FormGuid.h)
++// Used for PrioritizeInternal variable namespace
++STATIC EFI_GUID  mBootMaintGuid = {
++  0x642237c7, 0x35d4, 0x472d, { 0x83, 0x65, 0x12, 0xe0, 0xcc, 0xf2, 0x7a, 0x22 }
++};
++
+ /**
+ 
+   End Perf entry of BDS
+@@ -2343,9 +2349,52 @@ BmEnumerateBootOptions (
+ 
+       //
+       // Skip the fixed block io then the removable block io
++      // Check runtime variable first, then fallback to PCD
++      // 0 = External (prioritize external), 1 = Internal (prioritize internal)
+       //
+-      if (BlkIo->Media->RemovableMedia == ((Removable == 0) ? FALSE : TRUE)) {
+-        continue;
++      UINT8   BootDevicePriority;
++      UINT8   *BootDevicePriorityVar;
++      UINTN   BootDevicePriorityVarSize;
++
++      // Default to External (0) unless PCD says otherwise
++      BootDevicePriority = FixedPcdGetBool (PcdPrioritizeInternal) ? 1 : 0;
++      BootDevicePriorityVarSize = sizeof (UINT8);
++      // Read from Boot Maintenance Manager GUID namespace (not global variable GUID)
++      BootDevicePriorityVar = AllocatePool (BootDevicePriorityVarSize);
++      if (BootDevicePriorityVar != NULL) {
++        EFI_STATUS  Status;
++        UINTN       TempSize;
++
++        TempSize = BootDevicePriorityVarSize;
++        Status   = gRT->GetVariable (L"PrioritizeInternal", &mBootMaintGuid, NULL, &TempSize, BootDevicePriorityVar);
++        if (Status == EFI_BUFFER_TOO_SMALL) {
++          FreePool (BootDevicePriorityVar);
++          BootDevicePriorityVar = AllocatePool (TempSize);
++          if (BootDevicePriorityVar != NULL) {
++            Status = gRT->GetVariable (L"PrioritizeInternal", &mBootMaintGuid, NULL, &TempSize, BootDevicePriorityVar);
++          }
++        }
++
++        if (!EFI_ERROR (Status) && (TempSize == sizeof (UINT8))) {
++          // Legacy variable: 0 = External, non-zero = Internal
++          BootDevicePriority = (*BootDevicePriorityVar != 0) ? 1 : 0;
++        }
++
++        if (BootDevicePriorityVar != NULL) {
++          FreePool (BootDevicePriorityVar);
++        }
++      }
++
++      if (BootDevicePriority == 1) {
++        // Prioritize Internal: skip external devices (removable when looking for fixed, or fixed when looking for removable)
++        if (BlkIo->Media->RemovableMedia == (Removable == 0)) {
++          continue;
++        }
++      } else {
++        // Prioritize External: skip internal devices (fixed when looking for removable, or removable when looking for fixed)
++        if (BlkIo->Media->RemovableMedia == ((Removable == 0) ? FALSE : TRUE)) {
++          continue;
++        }
+       }
+ 
+       //
+@@ -2600,12 +2649,108 @@ EfiBootManagerRefreshAllBootOption (
+     }
+   }
+ 
++  //
++  // Get boot device priority setting
++  //
++  UINT8   BootDevicePriority;
++  UINT8   *BootDevicePriorityVar;
++  UINTN   BootDevicePriorityVarSize;
++
++  // Default to External (0) unless PCD says otherwise
++  BootDevicePriority = FixedPcdGetBool (PcdPrioritizeInternal) ? 1 : 0;
++  BootDevicePriorityVarSize = sizeof (UINT8);
++  // Read from Boot Maintenance Manager GUID namespace (not global variable GUID)
++  BootDevicePriorityVar = AllocatePool (BootDevicePriorityVarSize);
++  if (BootDevicePriorityVar != NULL) {
++    EFI_STATUS  Status;
++    UINTN       TempSize;
++
++    TempSize = BootDevicePriorityVarSize;
++    Status   = gRT->GetVariable (L"PrioritizeInternal", &mBootMaintGuid, NULL, &TempSize, BootDevicePriorityVar);
++    if (Status == EFI_BUFFER_TOO_SMALL) {
++      FreePool (BootDevicePriorityVar);
++      BootDevicePriorityVar = AllocatePool (TempSize);
++      if (BootDevicePriorityVar != NULL) {
++        Status = gRT->GetVariable (L"PrioritizeInternal", &mBootMaintGuid, NULL, &TempSize, BootDevicePriorityVar);
++      }
++    }
++
++    if (!EFI_ERROR (Status) && (TempSize == sizeof (UINT8))) {
++      // Legacy variable: 0 = External, non-zero = Internal
++      BootDevicePriority = (*BootDevicePriorityVar != 0) ? 1 : 0;
++    }
++
++    if (BootDevicePriorityVar != NULL) {
++      FreePool (BootDevicePriorityVar);
++    }
++  }
++
+   //
+   // Add new EFI boot options to NV
++  // Insert at beginning if device type matches priority, at end otherwise
+   //
+   for (Index = 0; Index < BootOptionCount; Index++) {
+     if (EfiBootManagerFindLoadOption (&BootOptions[Index], NvBootOptions, NvBootOptionCount) == -1) {
+-      EfiBootManagerAddLoadOptionVariable (&BootOptions[Index], (UINTN)-1);
++      UINTN   InsertPosition;
++      BOOLEAN IsRemovable;
++      EFI_HANDLE  Handle;
++      EFI_BLOCK_IO_PROTOCOL  *BlkIo;
++      EFI_DEVICE_PATH_PROTOCOL  *TempDevicePath;
++
++      //
++      // Determine if this device is removable (external) or fixed (internal)
++      // Check device path for USB nodes first (USB devices are always external),
++      // then check BlockIo RemovableMedia flag
++      //
++      IsRemovable = FALSE;
++
++      //
++      // Check device path for USB nodes - USB devices are always external
++      // regardless of RemovableMedia flag (some USB SSDs report as non-removable)
++      //
++      EFI_DEVICE_PATH_PROTOCOL  *Node;
++      for (Node = BootOptions[Index].FilePath; !IsDevicePathEnd (Node); Node = NextDevicePathNode (Node)) {
++        if ((DevicePathType (Node) == MESSAGING_DEVICE_PATH) &&
++            (DevicePathSubType (Node) == MSG_USB_DP))
++        {
++          IsRemovable = TRUE;
++          break;
++        }
++      }
++
++      //
++      // If not USB, check BlockIo RemovableMedia flag
++      //
++      if (!IsRemovable) {
++        TempDevicePath = DuplicateDevicePath (BootOptions[Index].FilePath);
++        if (TempDevicePath != NULL) {
++          EFI_DEVICE_PATH_PROTOCOL  *TempPathForLocate;
++
++          TempPathForLocate = TempDevicePath;
++          if (gBS->LocateDevicePath (&gEfiBlockIoProtocolGuid, &TempPathForLocate, &Handle) == EFI_SUCCESS) {
++            if (gBS->HandleProtocol (Handle, &gEfiBlockIoProtocolGuid, (VOID **)&BlkIo) == EFI_SUCCESS) {
++              IsRemovable = BlkIo->Media->RemovableMedia;
++            }
++          }
++
++          FreePool (TempDevicePath);
++        }
++      }
++
++      //
++      // Determine insertion position based on priority
++      // External priority (0): removable devices at front (0), fixed at end (-1)
++      // Internal priority (1): fixed devices at front (0), removable at end (-1)
++      //
++      if (BootDevicePriority == 0) {
++        // External priority: external devices at front, internal at end
++        InsertPosition = IsRemovable ? 0 : (UINTN)-1;
++      } else {
++        // Internal priority: internal devices at front, external at end
++        InsertPosition = IsRemovable ? (UINTN)-1 : 0;
++      }
++
++      EfiBootManagerAddLoadOptionVariable (&BootOptions[Index], InsertPosition);
+       //
+       // Try best to add the boot options so continue upon failure.
+       //
+diff --git a/MdeModulePkg/Library/UefiBootManagerLib/UefiBootManagerLib.inf b/MdeModulePkg/Library/UefiBootManagerLib/UefiBootManagerLib.inf
+index d1320ce05254e8c276ff547ae875f36dd0012ece..1694cbffc33cd07fb1b9a07835207f61f5ecbb45 100644
+--- a/MdeModulePkg/Library/UefiBootManagerLib/UefiBootManagerLib.inf
++++ b/MdeModulePkg/Library/UefiBootManagerLib/UefiBootManagerLib.inf
+@@ -120,3 +120,4 @@
+   gEfiMdeModulePkgTokenSpaceGuid.PcdBootManagerMenuFile                     ## CONSUMES
+   gEfiMdeModulePkgTokenSpaceGuid.PcdDriverHealthConfigureForm               ## SOMETIMES_CONSUMES
+   gEfiMdeModulePkgTokenSpaceGuid.PcdMaxRepairCount                          ## CONSUMES
++  gEfiMdeModulePkgTokenSpaceGuid.PcdPrioritizeInternal
+diff --git a/MdeModulePkg/MdeModulePkg.dec b/MdeModulePkg/MdeModulePkg.dec
+index 0efd8c3c14d0d2a379c8292cf07c3754c49db99f..ce663c181b2f6b7a8dbec46ebe27670c71f1d9f7 100644
+--- a/MdeModulePkg/MdeModulePkg.dec
++++ b/MdeModulePkg/MdeModulePkg.dec
+@@ -1821,6 +1821,10 @@
+   # @Prompt SATA device ready for operations timoeout (s), default value is 16s.
+   gEfiMdeModulePkgTokenSpaceGuid.PcdSataDeviceReadyTimeout|16|UINT8|0x00000038
+ 
++  ## Inditicates if internal devices will be prioritized over external devices.
++  # @prompt Prioritize internal devices.
++  gEfiMdeModulePkgTokenSpaceGuid.PcdPrioritizeInternal|FALSE|BOOLEAN|0x00000043
++
+ [PcdsPatchableInModule, PcdsDynamic, PcdsDynamicEx]
+   ## This PCD defines the Console output row. The default value is 25 according to UEFI spec.
+   #  This PCD could be set to 0 then console output would be at max column and max row.
+diff --git a/MdeModulePkg/MdeModulePkg.uni b/MdeModulePkg/MdeModulePkg.uni
+index cf1d2fcccbff01c76f4f00983f7fc99bc86d8c82..18bc652240e5874dbc3c1daa4ff810fbebd5c5b8 100644
+--- a/MdeModulePkg/MdeModulePkg.uni
++++ b/MdeModulePkg/MdeModulePkg.uni
+@@ -1177,6 +1177,10 @@
+ 
+ #string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdSdMmcGenericTimeoutValue_HELP   #language en-US "Indicates the default timeout value for SD/MMC Host Controller operations in microseconds."
+ 
++#string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdPrioritizeInternal_PROMPT #language en-US "Enable booting from internal devices before external devices."
++
++#string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdPrioritizeInternal_HELP   #language en-US "Indicates the if internal devices will be prioritized in boot order."
++
+ #string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdCodRelocationDevPath_PROMPT  #language en-US "Capsule On Disk relocation device path."
+ 
+ #string STR_gEfiMdeModulePkgTokenSpaceGuid_PcdCodRelocationDevPath_HELP  #language en-US   "Full device path of platform specific device to store Capsule On Disk temp relocation file.<BR>"

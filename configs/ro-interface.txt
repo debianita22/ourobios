@@ -45,6 +45,42 @@ rw-ok 26.09-517-geab226a1c3f7
 # funzioni in piu'), nessuno della cache-as-RAM, di cbmem, della console prima
 # della RAM o dei timestamp. Gli indirizzi li controlla tools/verify-rom.sh.
 rw-ok 26.09-607-g524189e299
+# 26.09-959 (v1.8.0), controllato a mano sulla parte RO 26.09-438: tra 26.09-607 e
+# 26.09-959 3rdparty/vboot (vb2_shared_data, nvdata) e libhwbase non si muovono
+# (si muovono fsp, intel-microcode e libgfxinit: niente di Coffee Lake ne' di
+# Haswell nei primi due); src/security/vboot e src/security/tpm sono uguali.
+# car.ld assegna .car.data, .car.mrc_var e .car.fspt_reserved al segmento
+# NONE (631f5243: per lld; con GNU ld l'uscita e' la stessa), cbfs_mcache.c
+# legge e scrive magic e offset con htole32/le32toh (uguale su x86),
+# coreboot_tables.h rinomina due LB_TAG_CONSOLE_* con gli stessi valori, msr.h
+# ha IA32_FLUSH_CMD in piu', e cache_as_ram.S (bootblock, nella parte RO) un
+# flush della L1D solo con INTEL_CAR_NEM_FLUSH_L1D, che sceglie solo Wildcat
+# Lake. Il resto di src/console, src/lib e src/include cambia la console
+# seriale a runtime, il nome di console_log_level (console_log_target), e
+# funzioni in piu' (hexdump_loglevel, BMP, ACPI, ID PCI): nessuno della
+# cache-as-RAM, di cbmem, della console prima della RAM o dei timestamp.
+# Gli indirizzi li controlla tools/verify-rom.sh.
+rw-ok 26.09-959-gee892cca5a8a
+# 26.12-3 (v1.8.0-rc2), controllato a mano sulla parte RO 26.09-438: tra
+# 26.09-959 e 26.12-3 dei submodule 3rdparty si muove solo cmocka (le prove
+# unitarie); src/security/vboot, src/arch/x86, src/lib e src/console sono
+# uguali. src/security/tpm: il registro prima della RAM ha lo stesso formato;
+# la sua capienza viene dalla regione (66bbf03e: 24 voci TPM 1.2, 19 TPM 2.0,
+# 16 con il banco SHA-1 della patch 0201) e la romstage ne accetta fino a
+# quella, dove prima erano 15, quante ne tiene la parte RO con la sua 0203; il
+# registro parte al primo uso solo nel bootblock (ef7652a5), come faceva la
+# 0204: le due patch escono dalla serie, e gli slot leggono il registro della
+# parte RO come prima. tss.c e tss_marshaling.c cambiano le risposte del TPM
+# (5a68ed62, 8b802576), non quello che la parte RO lascia. cbfs_mcache.c
+# cambia un confronto (-Wsign-compare, lo stesso esito), cbfs_serialized.h ha
+# un tipo in piu' (ECBFS_MCACHE, che nessuna delle board usa), src/cpu/x86
+# un'opzione nuova (X86_SMM_DISABLE_BEFORE_OS, solo google/fatcat e ocelot) e
+# add_cpu_device() con un argomento in meno (ramstage); il resto di
+# src/include (acpi.h, bootsplash.h, device.h, pci_ids.h, smm.h) cambia
+# dichiarazioni e ID PCI: nessuno della cache-as-RAM, di cbmem, della console
+# prima della RAM o dei timestamp. Gli indirizzi li controlla
+# tools/verify-rom.sh.
+rw-ok 26.12-3-g7d7fb16cb051
 
 mrc _car_region_start ff7c0000
 mrc _vboot2_work ff7c0000

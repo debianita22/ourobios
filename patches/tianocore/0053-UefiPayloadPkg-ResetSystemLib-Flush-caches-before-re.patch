@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sean Rhodes <sean@starlabs.systems>
+Date: Thu, 12 Nov 2026 16:01:06 -0600
+Subject: [PATCH] UefiPayloadPkg/ResetSystemLib: Flush caches before reset
+
+[ouroBIOS: commit 4343555c7401 of MrChromebox's edk2, as it is]
+
+Capsule updates may leave flash writes pending in cache-backed paths.
+Issue WBINVD on cold and warm reset before asserting the reset line.
+
+Signed-off-by: Sean Rhodes <sean@starlabs.systems>
+Signed-off-by: Matt DeVillier <matt.devillier@gmail.com>
+---
+ UefiPayloadPkg/Library/ResetSystemLib/ResetSystemLib.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/UefiPayloadPkg/Library/ResetSystemLib/ResetSystemLib.c b/UefiPayloadPkg/Library/ResetSystemLib/ResetSystemLib.c
+index 54bafc934e8b8ae87fe77e174fbf5f95a285ce4a..c1ffee31d670a6e1ba85f53273beebf235d0f466 100644
+--- a/UefiPayloadPkg/Library/ResetSystemLib/ResetSystemLib.c
++++ b/UefiPayloadPkg/Library/ResetSystemLib/ResetSystemLib.c
+@@ -94,6 +94,11 @@ ResetCold (
+   VOID
+   )
+ {
++  //
++  // Capsule updates may leave flash writes pending in cache-backed paths.
++  // Flush before asserting reset so the platform does not hang mid-reboot.
++  //
++  AsmWbinvd ();
+   IoWrite8 ((UINTN)mAcpiBoardInfo.ResetRegAddress, mAcpiBoardInfo.ResetValue);
+   CpuDeadLoop ();
+ }
+@@ -111,6 +116,10 @@ ResetWarm (
+   VOID
+   )
+ {
++  //
++  // Keep the warm reset path consistent with cold reset for capsule updates.
++  //
++  AsmWbinvd ();
+   IoWrite8 ((UINTN)mAcpiBoardInfo.ResetRegAddress, mAcpiBoardInfo.ResetValue);
+   CpuDeadLoop ();
+ }

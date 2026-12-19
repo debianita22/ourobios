@@ -160,6 +160,9 @@ KNOWN_FW_LOG = (
     (r"HECI: CSE device 16\.0 is disabled", "m920x",
      "alla ripresa da S3 con il ME spento (me_state): la ramstage lo cerca e lo trova nascosto; dalla "
      "patch 0286 lo dice al livello debug", (1, 7, 0)),
+    (r"Unknown min d_state for PCI: 00:16\.4", "m920x",
+     "HECI3, acceso dal devicetree della board, mancava nella tabella degli stati D minimi di Cannon "
+     "Lake: si vede solo con il ME acceso; dalla patch 0317 e' nella tabella, senza vincolo", (1, 7, 0)),
     (r"PMC: Duplicate GPE DW register values detected", "m920x",
      "dal bootblock di una parte RO di prima della patch 0166 (una capsula non la riscrive); "
      "il ramstage con la 0166 non lo stampa piu'"),
@@ -458,6 +461,10 @@ def known(text, table, board, release=None):
 # --- i controlli ---------------------------------------------------------------
 
 OPTION_LOCK_VAR = "/sys/firmware/efi/efivars/OptionLockStatus-ceae4c1d-335b-4685-a4a0-fc4a94eea085"
+# dalla v1.8.0 (edk2/0068): c'e' solo se il payload ha armato i blocchi prima
+# di ogni voce di boot, per un'immagine che non e' del firmware (una option
+# ROM, una voce Driver#### o SysPrep####)
+OPTION_LOCK_EARLY_VAR = "/sys/firmware/efi/efivars/OptionLockEarly-ceae4c1d-335b-4685-a4a0-fc4a94eea085"
 
 
 def option_lock_status():
@@ -1318,48 +1325,47 @@ PCI_UEFI_CLASSES = {0x0c03: "USB", 0x0106: "SATA", 0x0108: "NVMe", 0x0101: "IDE"
 IORESOURCE_MEM, IORESOURCE_PREFETCH = 0x200, 0x2000
 
 
-def payload_aperture(funcs, reserved):
+def payload_aperture(funcs, ecam):
     """PCI-09 dai dati: rifa' ScanForRootBridges() di PciHostBridgeLib del
-    payload (UefiPayloadPkg, con patches/tianocore/0024) sul bus 0. funcs: le
-    funzioni del bus 0 in ordine di dispositivo e funzione, ognuna {"bdf",
-    "mem_on", "windows": [(base, limite, prefetch)], "bars": [(indice, base,
-    limite)]}; reserved: gli intervalli (inizio, fine compresa) riservati
-    nella mappa della memoria. Le finestre dei bridge allargano l'apertura
-    senza controlli; una BAR di memoria solo se il tratto che aggiunge, fino
-    all'apertura di prima, non tocca memoria riservata
-    (PcatPciRootBridgeWarnAboutBrokenFW): dalla v1.6.0 (edk2/0052) l'ECAM lo
-    e'. Su queste board non succede: coreboot mette ogni BAR a 32 bit sotto
-    l'ECAM (DOMAIN_RESOURCE_32BIT_LIMIT); il controllo guarda che resti
-    cosi'. Torna (mem, mem4g, fuori): le due aperture [base, limite] (base
-    2**64 - 1 se vuota) e le BAR lasciate fuori, (bdf, indice, base, limite,
-    l'intervallo riservato)."""
-    ap = {"mem": [(1 << 64) - 1, 0], "mem4g": [(1 << 64) - 1, 0]}
+    payload (UefiPayloadPkg) sul bus 0, come e' dalla v1.8.0, con il commit
+    7dfa8604f0b4 di MrChromebox (tianocore/0080), che ha preso il posto del
+    controllo di 0a270f8 (tianocore/0024: una BAR che allargava l'apertura su
+    memoria riservata restava fuori). funcs: le funzioni del bus 0 in ordine di
+    dispositivo e funzione, ognuna {"bdf", "mem_on", "windows": [(base,
+    limite, prefetch)], "bars": [(indice, base, limite)]}; ecam: le finestre
+    (inizio, fine compresa) di MCFG, la prima e' quella del payload
+    (PcdPciExpressBaseAddress e PcdPciExpressBaseSize). Ogni BAR di memoria e
+    ogni finestra di un bridge va nell'apertura dalla sua parte dell'ECAM:
+    sotto in Mem (o MemAbove4G), sopra in PMem (o PMemAbove4G, con l'ECAM
+    sopra i 4 GiB); una che tocca l'ECAM resta fuori. Torna (aperture,
+    fuori): le quattro aperture {"mem", "mem4g", "pmem", "pmem4g"} [base,
+    limite] (base 2**64 - 1 se vuota) e cio' che resta fuori, (bdf, indice
+    della BAR o "finestra", base, limite, la finestra ECAM)."""
+    ap = {k: [(1 << 64) - 1, 0] for k in ("mem", "mem4g", "pmem", "pmem4g")}
     out = []
+    lo, hi = ecam[0] if ecam else (None, None)
 
-    def blocked(start, limit):
-        for a, b in reserved:
-            if max(start, a) < min(limit, b + 1):
-                return a, b
-        return None
+    def add(bdf, idx, base, limit):
+        if lo is not None and base <= hi and limit >= lo:
+            out.append((bdf, idx, base, limit, (lo, hi)))
+            return
+        above = lo is not None and base > hi
+        if base < 1 << 32:
+            a = ap["pmem" if above else "mem"]
+        else:
+            a = ap["pmem4g" if above and lo >= 1 << 32 else "mem4g"]
+        a[0], a[1] = min(a[0], base), max(a[1], limit)
 
     for f in funcs:
-        for base, limit, pref in f.get("windows", ()):
+        for base, limit, _pref in f.get("windows", ()):
             if 0 < base < limit:
-                a = ap["mem4g" if pref and base >= 1 << 32 else "mem"]
-                a[0], a[1] = min(a[0], base), max(a[1], limit)
+                add(f["bdf"], "finestra", base, limit)
         if not f.get("mem_on", True):
             continue
         for idx, base, limit in f.get("bars", ()):
-            if not 0 < base < limit:
-                continue
-            a = ap["mem" if base < 1 << 32 else "mem4g"]
-            # NewBase e NewLength del payload: il tratto fino all'apertura
-            r = blocked(base if a[0] > base else a[0], base if a[1] < limit else a[0])
-            if r:
-                out.append((f["bdf"], idx, base, limit, r))
-                continue
-            a[0], a[1] = min(a[0], base), max(a[1], limit)
-    return tuple(ap["mem"]), tuple(ap["mem4g"]), out
+            if 0 < base < limit:
+                add(f["bdf"], idx, base, limit)
+    return ap, out
 
 
 def bus0_functions(devs):
@@ -1419,44 +1425,53 @@ def aperture_status(funcs, memmap, ecam=()):
     se resta fuori una BAR di un dispositivo che il payload usa (USB, dischi,
     lettore SD): prima del sistema operativo non funziona. Le altre sono INFO:
     nessun driver del payload le usa, e la grafica nemmeno (il GOP scrive nel
-    framebuffer di coreboot da solo, iPXE fa le sue mappature); ecam, le
-    finestre (inizio, fine) di MCFG, per i nomi."""
+    framebuffer di coreboot da solo, iPXE fa le sue mappature). WARN se
+    un'apertura copre memoria riservata della mappa: PciHostBridgeDxe non la
+    registra tutta nel GCD. ecam: le finestre (inizio, fine) di MCFG."""
     reserved = [(a, b) for a, b, t in memmap if t == "Reserved"]
-    mem, mem4g, out = payload_aperture(funcs, reserved)
+    aps, out = payload_aperture(funcs, ecam)
     byname = {f["bdf"]: f for f in funcs}
 
-    def what(r):
-        return "%s 0x%x-0x%x" % ("ECAM" if any(r[0] <= lo and hi <= r[1] for lo, hi in ecam) else
-                                 "riservata", r[0], r[1])
-
     def ap(a):
-        return "vuota" if a[0] > a[1] else "0x%x-0x%x" % a
+        return "vuota" if a[0] > a[1] else "0x%x-0x%x" % tuple(a)
     nbars = sum(len(f["bars"]) for f in funcs if f.get("mem_on", True))
-    details = ["apertura del root bridge sotto i 4 GiB %s, sopra %s (%d BAR di memoria sul bus 0)" % (
-        ap(mem), ap(mem4g), nbars)]
-    for a, b in reserved:
-        if mem[0] <= mem[1] and max(a, mem[0]) <= min(b, mem[1]):
-            details.append("l'apertura copre %s: PciHostBridgeDxe non la registra tutta nel GCD "
-                           "(in una build DEBUG si ferma su un ASSERT)" % what((a, b)))
+    details = ["aperture del root bridge: sotto l'ECAM %s (sopra i 4 GiB %s), sopra l'ECAM %s (sopra i 4 GiB %s)"
+               " (%d BAR di memoria sul bus 0)" % (ap(aps["mem"]), ap(aps["mem4g"]), ap(aps["pmem"]),
+                                                    ap(aps["pmem4g"]), nbars)]
+    covered = []
+    for k in ("mem", "mem4g", "pmem", "pmem4g"):
+        a = aps[k]
+        for r0, r1 in reserved:
+            if a[0] <= a[1] and max(r0, a[0]) <= min(r1, a[1]):
+                covered.append((r0, r1))
+                details.append("l'apertura 0x%x-0x%x copre la memoria riservata 0x%x-0x%x: PciHostBridgeDxe non "
+                               "la registra tutta nel GCD (in una build DEBUG si ferma su un ASSERT)" % (
+                                   a[0], a[1], r0, r1))
     status, hard = "PASS", []
     for bdf, idx, base, limit, r in out:
         f = byname[bdf]
         kind = PCI_UEFI_CLASSES.get(f["cls"])
-        details.append("%s %s %-12s BAR%d 0x%x-0x%x fuori: tra la BAR e l'apertura c'e' %s%s" % (
-            bdf, f["ids"], f["drv"][:12], idx, base, limit, what(r),
+        what = "BAR%d" % idx if isinstance(idx, int) else idx
+        details.append("%s %s %-12s %s 0x%x-0x%x fuori: tocca l'ECAM 0x%x-0x%x%s" % (
+            bdf, f["ids"], f["drv"][:12], what, base, limit, r[0], r[1],
             "; %s, che il payload usa: prima del sistema operativo non funziona" % kind if kind else
             "; la grafica, che il GOP del payload usa dal framebuffer senza l'apertura" if f["cls"] >> 8 == 0x03
             else ""))
         if kind:
             hard.append("%s (%s)" % (bdf, kind))
-    data = {"mem": list(mem), "mem_above_4g": list(mem4g),
-            "excluded": [{"bdf": b, "bar": i, "base": x, "limit": y, "reserved": list(r)}
-                         for b, i, x, y, r in out]}
+    data = {"mem": list(aps["mem"]), "mem_above_4g": list(aps["mem4g"]),
+            "pmem": list(aps["pmem"]), "pmem_above_4g": list(aps["pmem4g"]),
+            "excluded": [{"bdf": b, "bar": i, "base": x, "limit": y, "ecam": list(r)}
+                         for b, i, x, y, r in out],
+            "covered_reserved": [list(r) for r in covered]}
     if hard:
-        return "FAIL", "BAR fuori dall'apertura del payload: %s" % ", ".join(hard), details, data
+        return "FAIL", "fuori dall'apertura del payload: %s" % ", ".join(hard), details, data
+    if covered:
+        return "WARN", "un'apertura del payload copre memoria riservata (%s)" % ", ".join(
+            "0x%x-0x%x" % r for r in covered), details, data
     if out:
-        return "INFO", "%d BAR fuori dall'apertura del payload, di dispositivi che i suoi driver non usano" % len(
-            out), details, data
+        return "INFO", "%d BAR o finestre fuori dall'apertura del payload, di dispositivi che i suoi driver non " \
+            "usano" % len(out), details, data
     return "PASS", "ogni BAR di memoria del bus 0 nell'apertura del root bridge del payload", details, data
 
 
@@ -1956,6 +1971,15 @@ def check_flash(fw, rep):
     olk = option_lock_status()
     if olk is not None:
         details.append("option lock: %s (OptionLockStatus del payload)" % olk)
+    # un'immagine che non e' del firmware e' partita prima del setup: in
+    # quell'avvio il setup non salva, e se succede a ogni avvio le
+    # impostazioni si cambiano solo riavviando verso il setup
+    early = os.path.exists(OPTION_LOCK_EARLY_VAR)
+    if early:
+        details.append("option lock: armato prima di ogni voce di boot, per un'immagine che non e' del firmware "
+                       "(option ROM, Driver####, SysPrep####: OptionLockEarly). In questo avvio il setup non "
+                       "salva: \"efibootmgr --driver\" e \"--sysprep\" dicono le voci; per cambiare le "
+                       "impostazioni, il riavvio verso il setup (systemctl reboot --firmware-setup)")
     covered, locked, flockdn, err, from_log, si, si_by = None, None, None, None, None, None, ""
     p = spi_probe(fw)
     if p is not None:
@@ -2020,6 +2044,8 @@ def check_flash(fw, rep):
     if olk is not None and not olk.startswith("armato") and status == "PASS" and covered is not None:
         status = "WARN"
         summary += "; blocco delle opzioni non armato (OptionLockStatus): %s" % olk
+    if early:
+        summary += "; blocchi armati prima del setup per un'immagine non del firmware (OptionLockEarly)"
     rep.add("FLASH-01", "Protezione del flash", status, summary, details,
             {"wp_ro_protected": covered is not None and bool(locked), "wp_ro_from_log": from_log,
              "option_off": off, "si_all_protected": si == "ok"})

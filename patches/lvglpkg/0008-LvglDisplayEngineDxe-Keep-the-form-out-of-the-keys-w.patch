@@ -21,13 +21,12 @@ leave the form alone.
 
 Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  LvglDisplayEngineDxe/LvglFormRenderer.c | 29 +++++++++++++++++++------
  1 file changed, 22 insertions(+), 7 deletions(-)
 
 diff --git a/LvglDisplayEngineDxe/LvglFormRenderer.c b/LvglDisplayEngineDxe/LvglFormRenderer.c
-index 03adce6..c3e1964 100644
+index 3b3202ca0e..9b9d5b5d75 100644
 --- a/LvglDisplayEngineDxe/LvglFormRenderer.c
 +++ b/LvglDisplayEngineDxe/LvglFormRenderer.c
 @@ -226,6 +226,20 @@ STATIC INT32       mHiiPopupNoSel  = LVGL_HII_POPUP_PENDING;

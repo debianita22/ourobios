@@ -33,12 +33,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  3 files changed, 31 insertions(+), 8 deletions(-)
 
 diff --git a/MdeModulePkg/MdeModulePkg.dec b/MdeModulePkg/MdeModulePkg.dec
-index bd3d314c29..33b2f815e6 100644
+index 0bde2a059f..8868c97d08 100644
 --- a/MdeModulePkg/MdeModulePkg.dec
 +++ b/MdeModulePkg/MdeModulePkg.dec
-@@ -1040,6 +1040,17 @@
+@@ -1058,6 +1058,17 @@
    #           will still be loaded, but memory protections will not be disabled.
-   gEfiMdeModulePkgTokenSpaceGuid.PcdAllowMemoryProtectionsCompatibilityMode|TRUE|BOOLEAN|0x00010081
+   gEfiMdeModulePkgTokenSpaceGuid.PcdAllowNxCompatibilityMode|TRUE|BOOLEAN|0x00010081
  
 +  ## Indicates if the variable driver without SMM keeps the TCG MOR variable
 +  #  MemoryOverwriteRequestControl, for a platform that honors the request of
@@ -120,5 +120,5 @@ index b5e8bf6067..189ce1f856 100644
  [Depex]
    TRUE
 -- 
-2.47.3
+2.43.0
 

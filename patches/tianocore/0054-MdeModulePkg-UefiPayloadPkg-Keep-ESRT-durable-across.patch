@@ -4,7 +4,7 @@ Date: Sat, 22 Aug 2026 12:34:44 -0500
 Subject: [PATCH] MdeModulePkg/UefiPayloadPkg: Keep ESRT durable across
  hibernate and FMP sync
 
-[ouroBIOS: commit cc698567d7a6 of MrChromebox's edk2, as it is]
+[ouroBIOS: commit 3297d0c07adf of MrChromebox's edk2, as it is]
 
 Allocate ESRT tables from EfiACPIMemoryNVS in EsrtDxe, EsrtFmpDxe, and
 BlSupportDxe so Linux's ESRT pointer remains valid across hibernate/S4

@@ -43,7 +43,7 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  1 file changed, 5 insertions(+)
 
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index 6ddc86f..81aa063 100644
+index 84e7b9a630..a64f7e5a97 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
 @@ -155,6 +155,11 @@ APRIORI DXE {
@@ -55,9 +55,9 @@ index 6ddc86f..81aa063 100644
 +  INF  CryptoPkg/Driver/CryptoDxe.inf
 +  !endif
 +!endif
- !if $(CAPSULE_SUPPORT) == TRUE
- 
-     # This is a verbatim copy from below, make sure to keep it in sync
+   !if $(USE_PLATFORM_GOP) == TRUE
+   !if "X64" in $(ARCH)
+   INF UefiPayloadPkg/PlatformGopPolicy/PlatformGopPolicy.inf
 -- 
 2.43.0
 

@@ -93,15 +93,12 @@ PACKAGE_MOVED = ("UefiPayloadPkg/Library/PlatformBootManagerLib",
 # e gli altri numeri restano. make_series controlla che tocchino gli stessi
 # file; che si annullino lo dice il confronto finale di R con il tag e la serie
 REVERTED = {
-    "d7597bba915488d8a32a5569d0b786297c986c46": "0059",  # HS400 Enhanced Strobe, tianocore/0062
-    "4373c4738530b0b56e1c34689fb9112521c9b52c": "0060",  # Shell startup, tianocore/0012
+    "36545c6a82b4b07fd645c40376d3f456b7dc06d1": "0059",  # HS400 Enhanced Strobe (d7597bba9154 su uefipayload_2608)
+    "c02f24758f3d3c203cb6f19ced6d7dab1a549de8": "0060",  # Shell startup (4373c4738530 su uefipayload_2608)
 }
-CANCELLED = (
-    ("88b95baf0762129be91e90538f28d6dd2cef75ce",    # AmdPcoSdhciDxe, tianocore/0022
-     "6aa87d02100f3d2bf037ffe1bf32728d271d74e2"),   # il suo revert, 0059
-    ("bf10b5cd4c31611e0cdb6d352bf9c2d98c3571b8",    # PcdCpuStackGuard, 0048
-     "4258973881acd73464343e6a085c463e5360145a"),   # il suo revert, 0057
-)
+# Su uefipayload_2608 c'erano due coppie (AmdPcoSdhciDxe e PcdCpuStackGuard, con
+# i loro revert); su uefipayload_2611 MrChromebox le ha tolte tutte e due
+CANCELLED = ()
 SEPARATE = ("LvglPkg", ".gitmodules")
 # Le dichiarazioni che R aggiunge ai .dec di TianoCore e che usano soltanto i
 # moduli del package e la sua piattaforma (docs/edk2-migration.md,
@@ -117,6 +114,9 @@ PACKAGE_DECLS = {
     "UefiPayloadPkg/UefiPayloadPkg.dec": (
         # lo splash, la lettura di CBFS, la schermata di aggiornamento
         "BootSplashLib", "CbfsLib", "UpdateScreenLib",
+        # i file di CBFS come volumi in memoria (CbfsAssetLib, 6f74d6948 di
+        # MrChromebox) e il logo da CBFS di CbfsPayloadAssetsDxe (22b432313)
+        "CbfsAssetLib", "gUefiPayloadCbfsLogoGuid",
         "gUefiPayloadBootSplashGuid", "gBootSplashConfigFormSetGuid",
         "gFirmwareUpdateFormSetGuid", "gFirmwareUpdateStatusProtocolGuid",
         # le chiavi di Secure Boot di EnrollDefaultKeys
@@ -133,14 +133,19 @@ PACKAGE_DECLS = {
         "PcdSerialTerminalPrintEnabled",
         # il setup CFR e le regioni delle capsule
         "PcdCfrSetupMenuPasswordCategory", "PcdCfrSetupMenuGeneralCategory",
-        "PcdFmpDeviceSmmAllowedRegions"),
+        "PcdFmpDeviceSmmAllowedRegions",
+        # i lock armati prima di un'immagine che non e' del firmware
+        # (ThirdPartyImageLockLib, edk2/0068)
+        "gUefiPayloadThirdPartyImageEventGroupGuid"),
     "MdeModulePkg/MdeModulePkg.dec": (
         "gTimeDateSettingsFormSetGuid",),
 }
 # Gli header di quelle dichiarazioni, nuovi in R: in Include del package
 PACKAGE_HEADERS = ("UefiPayloadPkg/Include/Guid/BootSplashConfig.h",
                    "UefiPayloadPkg/Include/Guid/FirmwareUpdateConfig.h",
+                   "UefiPayloadPkg/Include/Guid/ThirdPartyImage.h",
                    "UefiPayloadPkg/Include/Library/BootSplashLib.h",
+                   "UefiPayloadPkg/Include/Library/CbfsAssetLib.h",
                    "UefiPayloadPkg/Include/Library/CbfsLib.h",
                    "UefiPayloadPkg/Include/Library/CfrHelpersLib.h",
                    "UefiPayloadPkg/Include/Library/UpdateScreenLib.h",
@@ -778,7 +783,12 @@ def main():
     for c in (base, head):
         git(mrc, "cat-file", "-e", c + "^{commit}")
     if git(mrc, "merge-base", base, head).strip() != base:
-        raise Error("%s non e' un antenato di %s" % (base[:12], head[:12]))
+        # la serie e il package si fanno dai commit di MrChromebox dopo il tag:
+        # il tag di TianoCore e' quello da cui parte il suo ramo, e si sposta
+        # con EDK2_MRCHROMEBOX_COMMIT (docs/edk2-migration.md, edk2-stable202611)
+        raise Error("EDK2_UPSTREAM_COMMIT %s non e' un antenato di %s: il tag di TianoCore deve essere "
+                    "quello da cui parte il ramo di MrChromebox, e si sposta con EDK2_MRCHROMEBOX_COMMIT"
+                    % (base[:12], head[:12]))
     tmp = tempfile.mkdtemp(prefix="edk2-import-")
     try:
         # R: il commit dei defconfig con patches/edk2

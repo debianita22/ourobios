@@ -36,10 +36,10 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  2 files changed, 89 insertions(+), 12 deletions(-)
 
 diff --git a/src/drivers/intel/gma/acpi/configure_brightness_levels.asl b/src/drivers/intel/gma/acpi/configure_brightness_levels.asl
-index 4400f5159c..c67a2382bf 100644
+index ae080e6a47..4c5f354e13 100644
 --- a/src/drivers/intel/gma/acpi/configure_brightness_levels.asl
 +++ b/src/drivers/intel/gma/acpi/configure_brightness_levels.asl
-@@ -109,18 +109,18 @@
+@@ -118,18 +118,18 @@
  
  		Method (XBCM, 1, NotSerialized)
  		{
@@ -61,7 +61,7 @@ index 4400f5159c..c67a2382bf 100644
  
  			/* Local1: loop index (selectable values start at 2 in BRIG) */
  			Local1 = 2
-@@ -154,7 +154,7 @@
+@@ -163,7 +163,7 @@
  			 * Only touch the legacy PWM registers after the graphics driver
  			 * reprograms them during boot/resume (BCLM stays zero until then).
  			 */
@@ -70,7 +70,7 @@ index 4400f5159c..c67a2382bf 100644
  				^LEGA.XBCM (Arg0)
  			}
  		}
-@@ -168,7 +168,7 @@
+@@ -177,7 +177,7 @@
  		 * the cached value we last exposed to the OS. If there's no cached
  		 * value yet, use the platform's default from BRIG[0].
  		 */
@@ -80,7 +80,7 @@ index 4400f5159c..c67a2382bf 100644
  				Return (BRLV)
  			}
 diff --git a/src/drivers/intel/gma/acpi/gma.asl b/src/drivers/intel/gma/acpi/gma.asl
-index 0b21f66447..7f2734d291 100644
+index 421bdb2567..fa74e0cbba 100644
 --- a/src/drivers/intel/gma/acpi/gma.asl
 +++ b/src/drivers/intel/gma/acpi/gma.asl
 @@ -1,5 +1,21 @@

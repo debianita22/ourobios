@@ -45,13 +45,12 @@ logs no error and no assert. The smoke test of the payload
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c | 153 +++++++++++++++---
  1 file changed, 133 insertions(+), 20 deletions(-)
 
 diff --git a/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c b/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c
-index 98f282b..808eb19 100644
+index 4b5dc422d3..72a9972846 100644
 --- a/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c
 +++ b/UefiPayloadPkg/Library/SmmStoreLib/SmmStore.c
 @@ -495,6 +495,19 @@ SmmStoreLibVirtualAddressChange (
@@ -238,8 +237,8 @@ index 98f282b..808eb19 100644
 -  ASSERT_EFI_ERROR (Status);
 -
    //
-   // Mark the memory mapped store as MMIO memory
-   //
+   // Mark the memory mapped store as MMIO memory.
+   // GetMemorySpaceDescriptor succeeds for NonExistent ranges, so treat any
 -- 
 2.43.0
 

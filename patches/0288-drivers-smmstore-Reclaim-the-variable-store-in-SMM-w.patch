@@ -52,7 +52,7 @@ Change-Id: I2f158724a69a4a7694ed7bb81631c9e5bb287048
  create mode 100644 tests/drivers/smmstore_reclaim.c
 
 diff --git a/src/drivers/smmstore/Kconfig b/src/drivers/smmstore/Kconfig
-index 93e0496c27c..c4d4356d8f1 100644
+index 93e0496c27..c4d4356d8f 100644
 --- a/src/drivers/smmstore/Kconfig
 +++ b/src/drivers/smmstore/Kconfig
 @@ -94,9 +94,25 @@ config SMMSTORE_OPTION_LOCK_ALL
@@ -82,7 +82,7 @@ index 93e0496c27c..c4d4356d8f1 100644
  	bool
  	help
 diff --git a/src/drivers/smmstore/Makefile.mk b/src/drivers/smmstore/Makefile.mk
-index d6f801aab67..ef42d82767f 100644
+index d6f801aab6..ef42d82767 100644
 --- a/src/drivers/smmstore/Makefile.mk
 +++ b/src/drivers/smmstore/Makefile.mk
 @@ -3,10 +3,12 @@
@@ -99,7 +99,7 @@ index d6f801aab67..ef42d82767f 100644
  smm-y += split.c
  endif
 diff --git a/src/drivers/smmstore/mor_lock.c b/src/drivers/smmstore/mor_lock.c
-index e64e9808109..9a4465ad784 100644
+index e64e980810..9a4465ad78 100644
 --- a/src/drivers/smmstore/mor_lock.c
 +++ b/src/drivers/smmstore/mor_lock.c
 @@ -198,6 +198,18 @@ bool smmstore_mor_write_allowed(size_t offset, const void *data, size_t size)
@@ -122,7 +122,7 @@ index e64e9808109..9a4465ad784 100644
  {
  	struct mor_lock_state *state = mor_state();
 diff --git a/src/drivers/smmstore/options_lock.c b/src/drivers/smmstore/options_lock.c
-index e5693cee08d..59c119e0e93 100644
+index e5693cee08..59c119e0e9 100644
 --- a/src/drivers/smmstore/options_lock.c
 +++ b/src/drivers/smmstore/options_lock.c
 @@ -409,6 +409,62 @@ bool smmstore_options_write_allowed(size_t offset, const void *data, size_t size
@@ -190,7 +190,7 @@ index e5693cee08d..59c119e0e93 100644
  	struct option_lock_state *state = option_state();
 diff --git a/src/drivers/smmstore/reclaim.c b/src/drivers/smmstore/reclaim.c
 new file mode 100644
-index 00000000000..5752eb2aab5
+index 0000000000..5752eb2aab
 --- /dev/null
 +++ b/src/drivers/smmstore/reclaim.c
 @@ -0,0 +1,452 @@
@@ -647,10 +647,10 @@ index 00000000000..5752eb2aab5
 +BOOT_STATE_INIT_ENTRY(BS_PRE_DEVICE, BS_ON_ENTRY, reclaim_recover, NULL);
 +#endif
 diff --git a/src/drivers/smmstore/smi.c b/src/drivers/smmstore/smi.c
-index 17f0bd84f12..8cd6e89d954 100644
+index 411e46d914..2a52b17317 100644
 --- a/src/drivers/smmstore/smi.c
 +++ b/src/drivers/smmstore/smi.c
-@@ -395,6 +395,19 @@ uint32_t smmstore_exec(uint8_t command, void *param)
+@@ -405,6 +405,19 @@ uint32_t smmstore_exec(uint8_t command, void *param)
  		}
  		ret = smmstore_options_lock();
  		break;
@@ -671,7 +671,7 @@ index 17f0bd84f12..8cd6e89d954 100644
  		printk(BIOS_DEBUG, "Unknown SMM store command: 0x%02x\n", command);
  		ret = SMMSTORE_RET_UNSUPPORTED;
 diff --git a/src/drivers/smmstore/store.c b/src/drivers/smmstore/store.c
-index 4c981b7ebce..3d2ab5b3cfc 100644
+index 52c5ad2495..89bef0a4cf 100644
 --- a/src/drivers/smmstore/store.c
 +++ b/src/drivers/smmstore/store.c
 @@ -104,9 +104,43 @@ static bool locks_protecting(void)
@@ -719,7 +719,7 @@ index 4c981b7ebce..3d2ab5b3cfc 100644
  	if (!mor_lock_allows(store_offset, data, size))
  		return false;
 diff --git a/src/include/smmstore.h b/src/include/smmstore.h
-index 4a365c54206..d6d7a23168c 100644
+index d2a89ad3a6..1813beb3fc 100644
 --- a/src/include/smmstore.h
 +++ b/src/include/smmstore.h
 @@ -99,6 +99,33 @@
@@ -756,7 +756,7 @@ index 4a365c54206..d6d7a23168c 100644
  /*
   * Used by capsule updates as a standalone command or modifier to v2 commands.
   *
-@@ -205,6 +232,55 @@ bool smmstore_mor_protecting(void);
+@@ -204,6 +231,55 @@ bool smmstore_mor_protecting(void);
   */
  bool smmstore_mor_write_allowed(size_t offset, const void *data, size_t size);
  
@@ -813,14 +813,13 @@ index 4a365c54206..d6d7a23168c 100644
  uint32_t smmstore_options_lock(void);
  /* Whether the option lock is armed: writes of the variable store are checked */
 diff --git a/tests/drivers/Makefile.mk b/tests/drivers/Makefile.mk
-index 056fb579c04..20514a1331f 100644
+index dd418cc719..908afd415c 100644
 --- a/tests/drivers/Makefile.mk
 +++ b/tests/drivers/Makefile.mk
-@@ -41,3 +41,23 @@ smmstore_options_lock_two-test-config += CONFIG_SMMSTORE_OPTION_LOCK=1 \
- 	CONFIG_BOOTMEDIA_SMM_BWP_RUNTIME_OPTION=0 \
+@@ -42,6 +42,26 @@ smmstore_options_lock_two-test-config += CONFIG_SMMSTORE_OPTION_LOCK=1 \
  	CONFIG_SMM_OPTION_LOCK_STATE_SMRAM=1 \
  	CONFIG_SMMSTORE_BLOCK_SIZE=0x1000
-+
+ 
 +tests-y += smmstore_reclaim-test
 +
 +smmstore_reclaim-test-srcs += tests/drivers/smmstore_reclaim.c
@@ -840,8 +839,12 @@ index 056fb579c04..20514a1331f 100644
 +
 +smmstore_reclaim-test-config += CONFIG_SMMSTORE_RECLAIM=1 CONFIG_SMMSTORE_OPTION_LOCK=1 \
 +	CONFIG_SMMSTORE_MOR_LOCK=0 CONFIG_SMMSTORE_BLOCK_SIZE=0x1000
++
+ tests-y += opensil-memory-test
+ opensil-memory-test-srcs += tests/drivers/opensil-memory-test.c
+ opensil-memory-test-srcs += src/drivers/amd/opensil/memmap.c tests/stubs/console.c
 diff --git a/tests/drivers/smmstore_options_lock.c b/tests/drivers/smmstore_options_lock.c
-index e45f82d77a6..8bd643b21d9 100644
+index e45f82d77a..8bd643b21d 100644
 --- a/tests/drivers/smmstore_options_lock.c
 +++ b/tests/drivers/smmstore_options_lock.c
 @@ -616,6 +616,131 @@ static void test_two_options(void **state)
@@ -994,7 +997,7 @@ index e45f82d77a6..8bd643b21d9 100644
  
 diff --git a/tests/drivers/smmstore_reclaim.c b/tests/drivers/smmstore_reclaim.c
 new file mode 100644
-index 00000000000..d2830d4a5ff
+index 0000000000..d2830d4a5f
 --- /dev/null
 +++ b/tests/drivers/smmstore_reclaim.c
 @@ -0,0 +1,433 @@
@@ -1431,3 +1434,6 @@ index 00000000000..d2830d4a5ff
 +
 +	return cb_run_group_tests(tests, NULL, NULL);
 +}
+-- 
+2.43.0
+

@@ -35,10 +35,10 @@ Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
  6 files changed, 68 insertions(+), 1 deletion(-)
 
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-index 9fca1a747..3f068c44a 100644
+index 4ff4c4936..909f150fa 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
 +++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.c
-@@ -289,6 +289,29 @@ PlatformSetupSwitch (
+@@ -337,6 +337,29 @@ PlatformSetupSwitch (
    return Value != 0;
  }
  
@@ -68,7 +68,7 @@ index 9fca1a747..3f068c44a 100644
  EFI_HANDLE BootManagerEntryNotifyHandle1;
  EFI_HANDLE BootManagerEntryNotifyHandle2;
  EFI_HANDLE BootManagerContinueNotifyHandle;
-@@ -573,6 +596,24 @@ PlatformBootManagerAfterConsole (
+@@ -621,6 +644,24 @@ PlatformBootManagerAfterConsole (
      }
    }
  
@@ -90,9 +90,9 @@ index 9fca1a747..3f068c44a 100644
 +    }
 +  }
 +
-   if (FixedPcdGetBool (PcdBootManagerEscape)) {
-     if (FixedPcdGetBool (PcdSerialTerminalPrintEnabled)) {
-       Print (
+   //
+   // No boot wait when timeout is zero, so skip setup/boot-menu hints.
+   //
 diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.h b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.h
 index 137a8831b..81d38e770 100644
 --- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformBootManager.h
@@ -127,10 +127,10 @@ index e322a95d4..d350c1aaf 100644
 +  gUefiPayloadPkgTokenSpaceGuid.PcdCsmWrapFile
 +  gUefiPayloadPkgTokenSpaceGuid.PcdCsmWrapOptionName
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dec b/UefiPayloadPkg/UefiPayloadPkg.dec
-index 81391c345..88825c871 100644
+index c4ef073ef..e7a9b4e0b 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dec
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dec
-@@ -118,6 +118,10 @@ gUefiPayloadPkgTokenSpaceGuid.PcdBootloaderParameter|0|UINT64|0x10000004
+@@ -122,6 +122,10 @@ gUefiPayloadPkgTokenSpaceGuid.PcdBootloaderParameter|0|UINT64|0x10000004
  gUefiPayloadPkgTokenSpaceGuid.PcdiPXEFile|{ 0xC7, 0x53, 0x86, 0xB6, 0xA1, 0xEE, 0x35, 0x44, 0xA1, 0x99, 0xA4, 0x4F, 0x59, 0xE4, 0x47, 0x6C }|VOID*|0x10000032
  gUefiPayloadPkgTokenSpaceGuid.PcdiPXEOptionName|L"iPXE Network Boot"|VOID*|0x10000033
  
@@ -142,7 +142,7 @@ index 81391c345..88825c871 100644
  gUefiPayloadPkgTokenSpaceGuid.PcdMemoryTypeEfiACPIReclaimMemory|0x19|UINT32|0x10000012
  gUefiPayloadPkgTokenSpaceGuid.PcdMemoryTypeEfiACPIMemoryNVS|0x04|UINT32|0x10000013
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.dsc b/UefiPayloadPkg/UefiPayloadPkg.dsc
-index 999a0938d..99579f438 100644
+index d093fa740..8b0f68966 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.dsc
 +++ b/UefiPayloadPkg/UefiPayloadPkg.dsc
 @@ -207,6 +207,13 @@
@@ -160,7 +160,7 @@ index 999a0938d..99579f438 100644
    DEFINE NETWORK_ENABLE                 = TRUE
    DEFINE NETWORK_DRIVER_ENABLE          = TRUE
 diff --git a/UefiPayloadPkg/UefiPayloadPkg.fdf b/UefiPayloadPkg/UefiPayloadPkg.fdf
-index dac49694b..855f0220e 100644
+index f4417494c..36bd22aa0 100644
 --- a/UefiPayloadPkg/UefiPayloadPkg.fdf
 +++ b/UefiPayloadPkg/UefiPayloadPkg.fdf
 @@ -517,6 +517,16 @@ INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
@@ -178,8 +178,8 @@ index dac49694b..855f0220e 100644
 +!endif
 +
  #
- # Network modules (only available on X64)
- # Available at https://www.realtek.com and https://asix.com.tw
+ # Shell
+ #
 -- 
 2.43.0
 

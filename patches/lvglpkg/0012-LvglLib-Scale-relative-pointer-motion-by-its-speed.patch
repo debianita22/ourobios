@@ -22,13 +22,12 @@ when slow and across the screen when fast; QEMU q35 with its PS/2 mouse.
 
 Co-authored-by: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018n3yuWwDLW63F4vdf7ZFTv
-
 ---
  Library/LvglLib/lv_port_indev.c | 163 +++++++++++++++++++++++++++-----
  1 file changed, 138 insertions(+), 25 deletions(-)
 
 diff --git a/Library/LvglLib/lv_port_indev.c b/Library/LvglLib/lv_port_indev.c
-index e39dc60..79340e4 100644
+index 7aed69c796..deba143c53 100644
 --- a/Library/LvglLib/lv_port_indev.c
 +++ b/Library/LvglLib/lv_port_indev.c
 @@ -36,7 +36,10 @@
@@ -43,7 +42,7 @@ index e39dc60..79340e4 100644
   *
   * --- Keyboard ---
   * Custom keypad_read returns PRESSED while the EFI console buffer has a key and
-@@ -77,11 +80,18 @@ extern const lv_img_dsc_t mouse_cursor_icon;
+@@ -77,11 +80,18 @@ extern const lv_image_dsc_t mouse_cursor_icon;
  #define LVGL_WHEEL_SCROLL_PIXELS      40
  
  //
