@@ -795,7 +795,6 @@ PlatformBootManagerAfterConsole (
 {
   EFI_GRAPHICS_OUTPUT_BLT_PIXEL  Black;
   EFI_GRAPHICS_OUTPUT_BLT_PIXEL  White;
-  EFI_STATUS                     Status;
   EFI_DEVICE_PATH_PROTOCOL       *ShellPath;
 
   Black.Blue = Black.Green = Black.Red = Black.Reserved = 0;
