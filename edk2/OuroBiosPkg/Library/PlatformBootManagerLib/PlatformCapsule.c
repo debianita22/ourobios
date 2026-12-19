@@ -761,7 +761,13 @@ PlatformProcessCapsules (
   EFI_CAPSULE_HEADER  *Capsules[CAPSULE_ON_DISK_MAX];
   UINTN               Count;
 
-  InMemory = (GetBootModeHob () == BOOT_ON_FLASH_UPDATE);
+  //
+  // The capsules in memory are the capsule HOBs, which also switch the boot
+  // mode to BOOT_ON_FLASH_UPDATE.  That boot mode alone does not say there
+  // are any: coreboot also reports it for a boot that looks for capsules on
+  // disk.
+  //
+  InMemory = (GetFirstHob (EFI_HOB_TYPE_UEFI_CAPSULE) != NULL);
   OnDisk   = PcdGetBool (PcdCapsuleOnDiskSupport) && CoDCheckCapsuleOnDiskFlag ();
   Writable = !EFI_ERROR (SmmStoreLibInitialize ()) && CapsuleFlashIsWritable ();
   Applied  = FALSE;

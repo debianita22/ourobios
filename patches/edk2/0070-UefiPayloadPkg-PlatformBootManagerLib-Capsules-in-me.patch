@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Domenico D'Arrigo <d.darrigo@outlook.it>
+Date: Sat, 19 Dec 2026 02:15:02 +0100
+Subject: [PATCH] UefiPayloadPkg/PlatformBootManagerLib: Capsules in memory by
+ their HOBs
+
+PlatformProcessCapsules() took a boot in BOOT_ON_FLASH_UPDATE for a
+boot with capsules in memory, which UefiPayloadEntry switches to that
+boot mode when it finds capsule HOBs. From edk2-stable202611 the boot
+mode also comes from coreboot's table (c5dfd62aee, "UefiPayloadPkg: Set
+bootmode from bootloader"), and coreboot reports
+LB_BOOT_MODE_FLASH_UPDATE for a boot that looks for capsules on disk
+too (efi_is_disk_capsules_boot() in drivers/efi/capsules.c), with none
+in memory, so that its SMI handler gives the payload the whole flash.
+
+In such a boot ProcessCapsules() ran with no capsule, and
+ProcessTheseCapsules() asks for a reset when it finds none in that boot
+mode ("We can not find capsule data in capsule update boot mode."):
+DoResetSystem() restarted the machine before the disks were read, with
+the request already cleared, so the update on the disk was never
+applied and the next boot was a normal one. Look for the capsule HOBs
+instead, as UefiPayloadEntry does: a boot for capsules on disk goes as
+before the tag, and one with capsules in memory as well.
+---
+ .../Library/PlatformBootManagerLib/PlatformCapsule.c      | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c
+index 4bff236711..5bc55dd359 100644
+--- a/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c
++++ b/UefiPayloadPkg/Library/PlatformBootManagerLib/PlatformCapsule.c
+@@ -761,7 +761,13 @@ PlatformProcessCapsules (
+   EFI_CAPSULE_HEADER  *Capsules[CAPSULE_ON_DISK_MAX];
+   UINTN               Count;
+ 
+-  InMemory = (GetBootModeHob () == BOOT_ON_FLASH_UPDATE);
++  //
++  // The capsules in memory are the capsule HOBs, which also switch the boot
++  // mode to BOOT_ON_FLASH_UPDATE.  That boot mode alone does not say there
++  // are any: coreboot also reports it for a boot that looks for capsules on
++  // disk.
++  //
++  InMemory = (GetFirstHob (EFI_HOB_TYPE_UEFI_CAPSULE) != NULL);
+   OnDisk   = PcdGetBool (PcdCapsuleOnDiskSupport) && CoDCheckCapsuleOnDiskFlag ();
+   Writable = !EFI_ERROR (SmmStoreLibInitialize ()) && CapsuleFlashIsWritable ();
+   Applied  = FALSE;

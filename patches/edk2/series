@@ -60,3 +60,4 @@
 0067-UefiPayloadPkg-SmmStoreFvb-Erase-and-write-only-what.patch
 0068-UefiPayloadPkg-Arm-the-locks-before-code-that-is-not.patch
 0069-PcAtChipsetPkg-HpetTimerDxe-Lower-the-TPL-with-Neste.patch
+0070-UefiPayloadPkg-PlatformBootManagerLib-Capsules-in-me.patch
